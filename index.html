@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monad Miner</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#100d1d;color:#fff;font-family:Arial,sans-serif}
+.app{max-width:500px;margin:auto;padding:18px 15px 100px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.logo{font-size:21px;font-weight:bold}
+.pill{background:#29213e;padding:8px 12px;border-radius:20px;color:#c7adff;font-size:11px}
+.hero{background:linear-gradient(135deg,#50318a,#211b3b);padding:22px;border-radius:22px}
+.small{font-size:12px;color:#c9b9ed}
+.balance{font-size:34px;font-weight:bold;margin:10px 0}
+.price{margin-top:15px;padding-top:12px;border-top:1px solid #ffffff30;font-size:13px}
+.card{background:#1d1830;border:1px solid #383052;padding:17px;border-radius:18px;margin-top:15px}
+.title{font-weight:bold;margin-bottom:12px}
+.timer{text-align:center;font-size:34px;font-weight:bold;margin:22px 0}
+.center{text-align:center;color:#aaa;font-size:12px}
+button{border:0;padding:14px;border-radius:13px;font-weight:bold;cursor:pointer}
+.mainbtn{width:100%;background:linear-gradient(90deg,#a78bfa,#e879f9);color:#170e29}
+.green{background:#57e5a5;color:#10271c}
+.secondary{background:#30264b;color:white}
+.hidden{display:none!important}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#19142b;border-top:1px solid #39304e;padding:10px 5px}
+.navinner{max-width:500px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.nav button{background:none;color:#aaa;font-size:11px}
+.nav button.active{color:#c5a8ff}
+.nav span{display:block;font-size:20px;margin-bottom:4px}
+.page{display:none}
+.page.active{display:block}
+.linkbox{background:#100d1d;border:1px solid #39304e;padding:13px;border-radius:12px;font-size:11px;word-break:break-all}
+.option{width:100%;display:flex;align-items:center;justify-content:space-between;background:#29213e;color:white;margin:10px 0;text-align:left}
+.notice{background:#47351b;border:1px solid #8c6b31;padding:13px;border-radius:12px;color:#f6d99b;font-size:12px;line-height:1.6}
+input{width:100%;padding:13px;border:1px solid #39304e;background:#100d1d;color:white;border-radius:12px;margin:8px 0}
+.toast{display:none;position:fixed;bottom:85px;left:5%;width:90%;background:#40315f;padding:14px;border-radius:12px;text-align:center;font-size:13px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<div class="logo">MONAD MINER</div>
+<div class="pill" id="userTag">TELEGRAM APP</div>
+</header>
+
+<!-- HOME -->
+<section class="page active" id="home">
+<div class="hero">
+<div class="small">YOUR TOKEN BALANCE</div>
+<div class="balance"><span id="balance">0</span> TOKEN</div>
+<div class="small" id="usd">≈ $0.00 USD</div>
+<div class="price">Current MON Price: <b id="price">Loading...</b></div>
+</div>
+
+<div class="card">
+<div class="title">⛏️ Mining Session <span id="status" style="float:right;color:#62e8a7">STOPPED</span></div>
+<div class="timer" id="timer">03:00:00</div>
+<div class="center" id="timerText">Start mining to begin</div>
+<div style="height:7px;background:#ffffff18;border-radius:10px;margin:18px 0">
+<div id="progress" style="height:7px;width:0;background:#b28aff;border-radius:10px"></div>
+</div>
+<button class="mainbtn" id="startBtn" onclick="startMining()">START MINING</button>
+<button class="mainbtn green hidden" id="claimBtn" onclick="claimMining()">CLAIM 200 TOKEN</button>
+<p class="center">3 hours mining = 200 tokens</p>
+</div>
+
+<div class="card">
+<div class="title">👥 Referral Statistics</div>
+<div id="refCount">0 Referrals</div>
+</div>
+</section>
+
+<!-- EARN -->
+<section class="page" id="earn">
+<div class="title">🎁 Earn Rewards</div>
+
+<div class="card">
+<div class="title">Official Group Join Bonus</div>
+<h2 style="color:#65e8aa">1,000 TOKEN</h2>
+<p class="small">Join our official group and verify membership to receive your bonus.</p>
+<a href="https://t.me/monadminers" target="_blank">
+<button class="secondary" style="width:100%">JOIN OFFICIAL GROUP</button>
+</a>
+<button class="mainbtn green" style="margin-top:10px" onclick="claimGroup()">VERIFY & CLAIM 1000</button>
+</div>
+
+<div class="card">
+<div class="title">👥 Invite Friends</div>
+<h2 style="color:#65e8aa">2,500 TOKEN</h2>
+<p class="small">Invite new users and earn rewards.</p>
+<div class="linkbox" id="refLink">Open inside Telegram to generate your referral link.</div>
+<button class="mainbtn" style="margin-top:12px" onclick="copyReferral()">COPY MY REFERRAL LINK</button>
+</div>
+</section>
+
+<!-- WALLET -->
+<section class="page" id="wallet">
+<div class="title">💳 Withdraw Wallet</div>
+<div class="hero">
+<div class="small">AVAILABLE BALANCE</div>
+<div class="balance"><span id="walletBalance">0</span> TOKEN</div>
+<div class="small" id="walletUsd">≈ $0.00 USD</div>
+</div>
+
+<div class="notice" style="margin-top:15px">
+Withdraw option will open on 31 December 2026.
+</div>
+
+<div class="card">
+<div class="title">Select Withdraw Method</div>
+<button class="option" onclick="withdrawMethod('Binance')">
+<span>🟡 Binance</span><span>›</span>
+</button>
+<button class="option" onclick="withdrawMethod('Bybit')">
+<span>🔵 Bybit</span><span>›</span>
+</button>
+<button class="option" onclick="withdrawMethod('Bitget')">
+<span>🟢 Bitget</span><span>›</span>
+</button>
+</div>
+</section>
+
+<!-- PROFILE -->
+<section class="page" id="profile">
+<div class="title">👤 Profile</div>
+<div class="card">
+<p class="small">Telegram User</p>
+<b id="profileName">User</b>
+<p class="small">Telegram ID</p>
+<b id="profileId">—</b>
+</div>
+<div class="card">
+<div class="title">Reward Rules</div>
+<p class="small">Mining: 200 TOKEN / 3 Hours</p>
+<p class="small">Referral: 2,500 TOKEN</p>
+<p class="small">Group Join: 1,000 TOKEN</p>
+<p class="small">Withdraw: 31 December 2026</p>
+</div>
+</section>
+</div>
+
+<nav class="nav">
+<div class="navinner">
+<button class="active" onclick="go('home',this)"><span>⌂</span>HOME</button>
+<button onclick="go('earn',this)"><span>✦</span>EARN</button>
+<button onclick="go('wallet',this)"><span>◈</span>WALLET</button>
+<button onclick="go('profile',this)"><span>☻</span>PROFILE</button>
+</div>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const API_BASE = ""; // Put your backend URL here
+const WITHDRAW_DATE = new Date("2026-12-31T00:00:00+06:00").getTime();
+const MINING_MS = 3*60*60*1000;
+const tg = window.Telegram?.WebApp;
+tg?.ready();
+tg?.expand();
+
+const user = tg?.initDataUnsafe?.user || {};
+const initData = tg?.initData || "";
+let userId = user.id ? String(user.id) : "";
+let balance = 0;
+let miningEnd = null;
+let miningStart = null;
+let referralCount = 0;
+let referralLink = "";
+let monPrice = 0;
+let toastTimer;
+
+function toast(msg){
+const t=document.getElementById("toast");
+t.textContent=msg;t.style.display="block";
+clearTimeout(toastTimer);
+toastTimer=setTimeout(()=>t.style.display="none",3000);
+}
+function go(page,btn){
+document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
+document.getElementById(page).classList.add("active");
+document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));
+btn.classList.add("active");
+}
+function headers(){
+return {"Content-Type":"application/json","X-Telegram-Init-Data":initData};
+}
+async function api(path,method="GET",body){
+const r=await fetch(API_BASE+path,{
+method,headers:headers(),
+body:body?JSON.stringify(body):undefined
+});
+const d=await r.json();
+if(!r.ok||d.success===false)throw Error(d.message||"Request failed");
+return d;
+}
+function render(){
+document.getElementById("balance").textContent=balance.toLocaleString();
+document.getElementById("walletBalance").textContent=balance.toLocaleString();
+document.getElementById("refCount").textContent=referralCount+" Referrals";
+const value=monPrice?("$"+(balance*monPrice).toFixed(4)+" USD"):"Price unavailable";
+document.getElementById("usd").textContent="≈ "+value;
+document.getElementById("walletUsd").textContent="≈ "+value;
+if(userId){
+referralLink="https://t.me/monadminersBot/app?startapp=ref_"+userId;
+document.getElementById("refLink").textContent=referralLink;
+}
+}
+async function loadAccount(){
+if(!initData){
+document.getElementById("userTag").textContent="PREVIEW";
+}
+try{
+const d=await api("/api/me");
+const u=d.user||d.account||d;
+if(!userId){
+const id=u.telegramId||u.telegram_id||u.telegramUserId;
+if(id)userId=String(id);
+}
+balance=Number(u.balance||u.tokenBalance||0);
+referralCount=Number(u.referralCount||u.referrals||0);
+miningEnd=u.miningEndsAt||u.mining?.endsAt||null;
+miningStart=u.miningStartedAt||u.mining?.startedAt||null;
+render();
+}catch(e){render();}
+}
+async function startMining(){
+try{
+const d=await api("/api/mining/start","POST",{});
+await loadAccount();
+toast(d.message||"Mining started!");
+}catch(e){toast(e.message||"Mining start failed");}
+}
+async function claimMining(){
+try{
+const d=await api("/api/mining/claim","POST",{});
+await loadAccount();
+toast(d.message||"200 tokens claimed!");
+}catch(e){toast(e.message||"Claim failed");}
+}
+async function claimGroup(){
+try{
+const d=await api("/api/group/claim","POST",{group:"@monadminers"});
+await loadAccount();
+toast(d.message||"Group bonus processed!");
+}catch(e){toast(e.message||"Join the official group first.");}
+}
+function copyReferral(){
+if(!userId){
+toast("Open the Mini App inside Telegram to get your personal referral link.");
+return;
+}
+const link="https://t.me/monadminersBot/app?startapp=ref_"+userId;
+if(navigator.clipboard){
+navigator.clipboard.writeText(link).then(()=>toast("Referral link copied!")).catch(()=>toast(link));
+}else toast(link);
+}
+function withdrawMethod(name){
+toast(name+" withdrawal will open on 31 December 2026.");
+}
+function updateTimer(){
+if(!miningEnd){
+document.getElementById("timer").textContent="03:00:00";
+document.getElementById("status").textContent="STOPPED";
+document.getElementById("startBtn").classList.remove("hidden");
+document.getElementById("claimBtn").classList.add("hidden");
+return;
+}
+const end=new Date(miningEnd).getTime();
+const left=Math.max(0,end-Date.now());
+if(left===0){
+document.getElementById("timer").textContent="00:00:00";
+document.getElementById("status").textContent="READY";
+document.getElementById("startBtn").classList.add("hidden");
+document.getElementById("claimBtn").classList.remove("hidden");
+document.getElementById("timerText").textContent="Mining complete. Claim your reward.";
+document.getElementById("progress").style.width="100%";
+return;
+}
+const h=String(Math.floor(left/3600000)).padStart(2,"0");
+const m=String(Math.floor(left%3600000/60000)).padStart(2,"0");
+const s=String(Math.floor(left%60000/1000)).padStart(2,"0");
+document.getElementById("timer").textContent=`${h}:${m}:${s}`;
+document.getElementById("status").textContent="MINING";
+document.getElementById("startBtn").classList.add("hidden");
+document.getElementById("claimBtn").classList.add("hidden");
+document.getElementById("timerText").textContent="Mining in progress";
+const start=miningStart?new Date(miningStart).getTime():end-MINING_MS;
+document.getElementById("progress").style.width=Math.min(100,Math.max(0,(Date.now()-start)/MINING_MS*100))+"%";
+}
+async function loadPrice(){
+try{
+const r=await fetch("https://api.coingecko.com/api/v3/simple/price?ids=monad&vs_currencies=usd");
+const d=await r.json();
+monPrice=Number(d.monad.usd);
+document.getElementById("price").textContent="$"+monPrice.toFixed(6);
+render();
+}catch(e){
+document.getElementById("price").textContent="Unavailable";
+}
+}
+document.getElementById("profileName").textContent=[user.first_name,user.last_name].filter(Boolean).join(" ")||user.username||"Telegram User";
+document.getElementById("profileId").textContent=user.id||"Open inside Telegram";
+loadAccount();
+loadPrice();
+setInterval(updateTimer,1000);
+setInterval(loadAccount,60000);
+setInterval(loadPrice,60000);
+</script>
+</body>
+</html>
