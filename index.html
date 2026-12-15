@@ -727,6 +727,7 @@ const BOT_URL = "https://t.me/uksminerBot/app";
 const GROUP_URL = "https://t.me/uksminer";
 
 const UKS_PER_USDT = 5;
+const WELCOME_REWARD_UKS = 2;
 const REFERRAL_REWARD_UKS = 2;
 const GROUP_REWARD_UKS = 2;
 const MIN_WITHDRAW_USDT = 10;
@@ -810,6 +811,9 @@ async function initialize() {
   const incomingCode = (tg?.initDataUnsafe?.start_param || "").trim();
 
   try {
+    const initialSnap = await userRef.once("value");
+    const existedBefore = initialSnap.exists();
+
     await userRef.transaction(current => {
       if (current === null) {
         return {
@@ -818,7 +822,8 @@ async function initialize() {
           username: tgUser?.username || "",
           referralCode: "UKS_" + uid,
           referredBy: incomingCode && incomingCode !== ("UKS_" + uid) ? incomingCode : null,
-          balance: 0,
+          balance: WELCOME_REWARD_UKS,
+          welcomeBonusClaimed: true,
           usdtBalance: 0,
           validReferrals: 0,
           groupVerified: false,
@@ -835,15 +840,33 @@ async function initialize() {
       };
     });
 
-    // Credit inviter once if referredBy exists and not yet credited
     const snap = await userRef.once("value");
     const userData = snap.val() || {};
+
+    // Ensure welcome bonus is granted once if not yet claimed
+    if (!userData.welcomeBonusClaimed) {
+      await userRef.transaction(curr => {
+        if (!curr || curr.welcomeBonusClaimed) return curr;
+        return {
+          ...curr,
+          balance: Number(curr.balance || 0) + WELCOME_REWARD_UKS,
+          welcomeBonusClaimed: true,
+          updatedAt: Date.now()
+        };
+      });
+    }
+
+    // Credit inviter once if referredBy exists and not yet credited
     if (userData.referredBy && !userData.referralCredited) {
       await processReferralReward(userData.referredBy, uid, displayName);
       await userRef.update({ referralCredited: true });
     }
 
     setReferralLink(userData.referralCode || ("UKS_" + uid));
+
+    if (!existedBefore) {
+      notify(`Welcome! You received +${WELCOME_REWARD_UKS} UKS.`);
+    }
 
     // Realtime listener for user data
     userRef.on("value", snapshot => {
