@@ -191,10 +191,12 @@ header{
 }
 
 .history{
- display:flex;justify-content:space-between;gap:10px;
+ display:flex;justify-content:space-between;align-items:center;gap:10px;
  padding:13px 0;border-bottom:1px solid var(--border);
  font-size:11px
 }
+
+.history:last-child{border-bottom:0}
 
 .history small{
  display:block;color:var(--muted);margin-top:5px
@@ -334,11 +336,11 @@ header{
   <div class="card-title">👥 Invite Friends</div>
 
   <div style="font-size:23px;color:var(--gold);font-weight:900;margin-top:12px">
-   +5 UKS
+   +2 UKS
   </div>
 
   <div class="desc">
-   Per valid referral. Invite friends and earn 5 UKS for every eligible referral.
+   Per valid referral. Invite friends and earn 2 UKS for every eligible referral.
   </div>
 
   <div class="refbox">
@@ -358,7 +360,7 @@ header{
     <small id="groupTaskStatus">Join the UKS community</small>
    </div>
 
-   <div class="reward">+10 UKS</div>
+   <div class="reward">+2 UKS</div>
   </div>
 
   <button class="btn full" onclick="joinGroup()">JOIN OFFICIAL GROUP</button>
@@ -372,10 +374,19 @@ header{
   </div>
  </div>
 
+ <div class="heading">
+  <h3>Referred Friends (<span id="referListCount">0</span>)</h3>
+  <span>YOUR REFERRALS</span>
+ </div>
+
+ <div class="card" id="referralsList">
+  <div class="desc">No referred friends yet. Share your link to start earning!</div>
+ </div>
+
  <div class="card">
   <div class="card-title">Referral Rewards</div>
   <div class="desc">
-   5 UKS for each valid referral.
+   2 UKS for each valid referral.
    Self-referrals and duplicate accounts are blocked.
   </div>
  </div>
@@ -423,7 +434,6 @@ header{
   <div class="card-title">Trade & Convert</div>
   <div class="desc">
    Use the Exchange page to convert UKS into USDT.
-   
   </div>
 
   <button class="btn full gold" onclick="showPage('exchange')">
@@ -513,7 +523,7 @@ header{
   </div>
 
   <div class="desc">
-   Withdraw your converted USDT balance to your wallet.
+   Minimum withdrawal is $10 (10 USDT).
   </div>
  </div>
 
@@ -533,7 +543,7 @@ header{
 
   <label class="input-label">Amount (USDT)</label>
 
-  <input class="field" id="withdrawAmount" type="number" min="0" step="any" placeholder="Enter amount">
+  <input class="field" id="withdrawAmount" type="number" min="10" step="any" placeholder="Minimum 10 USDT">
 
   <div style="display:flex;justify-content:space-between;margin-top:9px">
    <span class="desc">Available USDT</span>
@@ -541,7 +551,7 @@ header{
   </div>
 
   <div class="note">
-    <code>/</code> .
+   Minimum withdrawal: $10 (10 USDT).
   </div>
 
   <button class="btn full gold" id="withdrawButton" onclick="withdrawUSDT()">
@@ -599,7 +609,12 @@ header{
 
   <div class="history">
    <span>Referral Reward</span>
-   <strong>5 UKS</strong>
+   <strong>2 UKS</strong>
+  </div>
+
+  <div class="history">
+   <span>Minimum Withdrawal</span>
+   <strong>$10</strong>
   </div>
 
   <div class="history">
@@ -627,7 +642,8 @@ header{
 
   <div class="desc">
    UKS rewards are subject to eligibility verification.
-   Each valid referral earns 5 UKS.
+   Each valid referral earns 2 UKS.
+   Minimum withdrawal amount is $10 (10 USDT).
    Exchange rate is 5 UKS for 1 USDT under the program rate.
    Withdrawals are subject to account review, network availability
    and applicable fees. USDT payouts are not automatic until
@@ -712,8 +728,9 @@ const BOT_URL = "https://t.me/uksminerBot/app";
 const GROUP_URL = "https://t.me/uksminer";
 
 const UKS_PER_USDT = 5;
-const REFERRAL_REWARD_UKS = 5;
-const GROUP_REWARD_UKS = 10;
+const REFERRAL_REWARD_UKS = 2;
+const GROUP_REWARD_UKS = 2;
+const MIN_WITHDRAW_USDT = 10;
 
 let referralCode = "UKS_" + uid;
 let referralLink = BOT_URL;
@@ -725,7 +742,8 @@ let dashboard = {
   validReferrals: 0,
   groupVerified: false,
   referralCode: referralCode,
-  withdrawalHistory: []
+  withdrawalHistory: [],
+  referralsList: []
 };
 
 
@@ -784,7 +802,7 @@ function safe(value) {
 }
 
 
-// FIREBASE INITIALIZATION + REALTIME LISTENER
+// INITIALIZATION + REALTIME LISTENER
 async function initialize() {
   document.getElementById("username").textContent = displayName;
   document.getElementById("userId").textContent = tgUser?.id ? uid : uid + " (Browser)";
@@ -822,7 +840,7 @@ async function initialize() {
     const snap = await userRef.once("value");
     const userData = snap.val() || {};
     if (userData.referredBy && !userData.referralCredited) {
-      await processReferralReward(userData.referredBy, uid);
+      await processReferralReward(userData.referredBy, uid, displayName);
       await userRef.update({ referralCredited: true });
     }
 
@@ -845,17 +863,17 @@ async function initialize() {
       renderHistory(list);
     });
 
-    document.getElementById("statusBadge").textContent = "● UKS";
+    document.getElementById("statusBadge").textContent = "● ONLINE";
   } catch (error) {
     console.error(error);
-    document.getElementById("statusBadge").textContent = "● OFFLINE / ERROR";
-    notify("Firebase connection error: " + error.message);
+    document.getElementById("statusBadge").textContent = "● OFFLINE";
+    notify("Connection failed. Please try again.");
   }
 }
 
 
-// PROCESS REFERRAL IN FIREBASE
-async function processReferralReward(inviterCode, newUid) {
+// PROCESS REFERRAL
+async function processReferralReward(inviterCode, newUid, newName) {
   const usersSnap = await db.ref("users").orderByChild("referralCode").equalTo(inviterCode).once("value");
   if (!usersSnap.exists()) return;
 
@@ -877,6 +895,7 @@ async function processReferralReward(inviterCode, newUid) {
       });
       return {
         fromUid: newUid,
+        fromName: newName || ("User " + newUid),
         reward: REFERRAL_REWARD_UKS,
         creditedAt: Date.now()
       };
@@ -892,13 +911,20 @@ function applyDashboardData(d) {
   const refs = Number(d.validReferrals || 0);
   const groupVerified = Boolean(d.groupVerified);
 
+  const rawRefMap = d.referralsGiven || {};
+  const referralsList = Object.keys(rawRefMap).map(key => ({
+    uid: key,
+    ...rawRefMap[key]
+  })).sort((a, b) => (b.creditedAt || 0) - (a.creditedAt || 0));
+
   dashboard = {
     ...dashboard,
     balance,
     usdtBalance: usdt,
     validReferrals: refs,
     groupVerified,
-    referralCode: d.referralCode || referralCode
+    referralCode: d.referralCode || referralCode,
+    referralsList
   };
 
   setReferralLink(dashboard.referralCode);
@@ -913,11 +939,14 @@ function applyDashboardData(d) {
   document.getElementById("profileUKS").textContent = balance.toFixed(2);
   document.getElementById("profileUSDT").textContent = usdt.toFixed(6);
   document.getElementById("profileRefs").textContent = String(refs);
+  document.getElementById("referListCount").textContent = String(referralsList.length);
+
+  renderReferralsList(referralsList);
 
   const verifyBtn = document.getElementById("verifyButton");
   const groupStatus = document.getElementById("groupTaskStatus");
   if (groupVerified) {
-    verifyBtn.textContent = "VERIFIED (+10 UKS CLAIMED)";
+    verifyBtn.textContent = "VERIFIED (+2 UKS CLAIMED)";
     verifyBtn.disabled = true;
     groupStatus.textContent = "Membership verified and reward credited";
   } else {
@@ -927,6 +956,35 @@ function applyDashboardData(d) {
   }
 
   updateExchangePreview();
+}
+
+
+// RENDER REFERRED USERS LIST
+function renderReferralsList(items) {
+  const el = document.getElementById("referralsList");
+
+  if (!items || !items.length) {
+    el.innerHTML = '<div class="desc">No referred friends yet. Share your link to start earning!</div>';
+    return;
+  }
+
+  el.innerHTML = items.map(item => {
+    const friendName = item.fromName || ("User " + (item.fromUid || item.uid));
+    const dateStr = item.creditedAt
+      ? new Date(item.creditedAt).toISOString().slice(0, 10)
+      : "Verified";
+    const rewardAmt = Number(item.reward || REFERRAL_REWARD_UKS);
+
+    return `
+      <div class="history">
+       <span>
+        <strong>${safe(friendName)}</strong>
+        <small>ID: ${safe(item.fromUid || item.uid)} · ${safe(dateStr)}</small>
+       </span>
+       <strong class="reward">+${rewardAmt} UKS</strong>
+      </div>
+    `;
+  }).join("");
 }
 
 
@@ -989,7 +1047,7 @@ function setMaxExchange() {
 }
 
 
-// FIREBASE EXCHANGE TRANSACTION
+// EXCHANGE TRANSACTION
 async function exchangeUKS() {
   const amount = Number(document.getElementById("exchangeAmount").value);
   const btn = document.getElementById("exchangeButton");
@@ -1042,7 +1100,7 @@ async function exchangeUKS() {
     updateExchangePreview();
     notify(`Exchanged ${amount} UKS to ${receivedUsdt.toFixed(6)} USDT!`);
   } catch (error) {
-    notify("Exchange failed: " + error.message);
+    notify("Exchange failed. Please try again.");
   } finally {
     btn.disabled = false;
     btn.textContent = "EXCHANGE UKS TO USDT";
@@ -1056,7 +1114,7 @@ function setMaxWithdraw() {
 }
 
 
-// FIREBASE WITHDRAW USDT
+// WITHDRAW USDT
 async function withdrawUSDT() {
   const wallet = document.getElementById("wallet").value.trim();
   const amount = Number(document.getElementById("withdrawAmount").value);
@@ -1070,6 +1128,11 @@ async function withdrawUSDT() {
 
   if (!Number.isFinite(amount) || amount <= 0) {
     notify("Enter a valid withdrawal amount.");
+    return;
+  }
+
+  if (amount < MIN_WITHDRAW_USDT) {
+    notify("Minimum withdrawal is $10.");
     return;
   }
 
@@ -1111,9 +1174,9 @@ async function withdrawUSDT() {
     });
 
     document.getElementById("withdrawAmount").value = "";
-    notify("Withdrawal request submitted to Firebase!");
+    notify("Withdraw Request Successfull");
   } catch (error) {
-    notify("Withdrawal failed: " + error.message);
+    notify("Withdrawal failed. Please try again.");
   } finally {
     btn.disabled = false;
     btn.textContent = "SUBMIT WITHDRAWAL";
@@ -1144,7 +1207,7 @@ function renderHistory(items) {
 }
 
 
-// GROUP TASK CLAIM IN FIREBASE
+// GROUP TASK CLAIM
 async function verifyGroup() {
   const btn = document.getElementById("verifyButton");
   btn.disabled = true;
@@ -1169,10 +1232,10 @@ async function verifyGroup() {
     if (alreadyClaimed) {
       notify("Group reward already claimed!");
     } else {
-      notify("Membership verified! +10 UKS added.");
+      notify("Membership verified! +2 UKS added.");
     }
   } catch (error) {
-    notify("Verification failed: " + error.message);
+    notify("Verification failed. Please try again.");
     btn.disabled = false;
   }
 }
@@ -1248,4 +1311,4 @@ window.addEventListener("resize", drawChart);
 initialize();
 </script>
 </body>
-   </html>
+</html>
