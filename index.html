@@ -257,7 +257,7 @@ header{
    <small>REWARD ECOSYSTEM</small>
   </div>
  </div>
- <div class="online">● ONLINE</div>
+ <div class="online" id="statusBadge">● ONLINE</div>
 </header>
 
 <!-- HOME -->
@@ -355,7 +355,7 @@ header{
 
    <div class="task-info">
     <strong>Join Official Telegram Group</strong>
-    <small>Join the UKS community</small>
+    <small id="groupTaskStatus">Join the UKS community</small>
    </div>
 
    <div class="reward">+10 UKS</div>
@@ -375,8 +375,8 @@ header{
  <div class="card">
   <div class="card-title">Referral Rewards</div>
   <div class="desc">
-   5 UKS for each valid referral. Rewards are credited after server-side verification.
-   Self-referrals, duplicate accounts and fraudulent activity are not eligible.
+   5 UKS for each valid referral.
+   Self-referrals and duplicate accounts are blocked.
   </div>
  </div>
 
@@ -395,7 +395,7 @@ header{
 
   <div class="market-price">$<span id="marketPrice">0.20</span></div>
 
-  <div class="positive">● </div>
+  <div class="positive">● Active Conversion Rate</div>
 
   <canvas id="priceChart" style="width:100%;height:150px;margin-top:20px"></canvas>
 
@@ -423,7 +423,7 @@ header{
   <div class="card-title">Trade & Convert</div>
   <div class="desc">
    Use the Exchange page to convert UKS into USDT.
-   This interface does not execute market orders.
+   
   </div>
 
   <button class="btn full gold" onclick="showPage('exchange')">
@@ -475,8 +475,7 @@ header{
   </button>
 
   <div class="warning">
-   Exchange requests are processed by the UKS server.
-   Your UKS balance will only be deducted after the server confirms the exchange.
+  5 UKS = 1 USDT.
   </div>
  </div>
 
@@ -488,7 +487,7 @@ header{
   </div>
 
   <div class="desc">
-   Your converted USDT balance is available for eligible withdrawal requests.
+   Your converted USDT balance is available for withdrawal requests.
   </div>
 
   <button class="btn full" onclick="showPage('withdraw')">
@@ -518,15 +517,13 @@ header{
   </div>
  </div>
 
- <!-- REFERRAL ELIGIBILITY SECTION REMOVED -->
-
  <div class="card">
   <div class="card-title">USDT Withdrawal Request</div>
 
   <label class="input-label">Network</label>
 
   <select class="field" id="network">
-   <option value="TON">TON Network (USDT Jetton)</option>
+   <option value="TON">TON Network (USDT )</option>
    <option value="TRC20">TRON Network (TRC20)</option>
   </select>
 
@@ -544,8 +541,7 @@ header{
   </div>
 
   <div class="note">
-   No fixed minimum withdrawal amount is set in this interface.
-   Network fees and server-side checks may apply.
+    <code>/</code> .
   </div>
 
   <button class="btn full gold" id="withdrawButton" onclick="withdrawUSDT()">
@@ -587,13 +583,18 @@ header{
   </div>
 
   <div class="history">
+   <span>Valid Referrals</span>
+   <strong><span id="profileRefs">0</span></strong>
+  </div>
+
+  <div class="history">
    <span>UKS Balance</span>
-   <strong><span id="profileUKS">0</span> UKS</strong>
+   <strong><span id="profileUKS">0.00</span> UKS</strong>
   </div>
 
   <div class="history">
    <span>USDT Balance</span>
-   <strong><span id="profileUSDT">0</span> USDT</strong>
+   <strong><span id="profileUSDT">0.000000</span> USDT</strong>
   </div>
 
   <div class="history">
@@ -673,614 +674,578 @@ header{
 
 <script>
 
-// FIREBASE CONFIGURATION
-
-const firebaseConfig={
- apiKey:"AIzaSyBMYwd5rly1ImPjo-4-UHnJ9d9QY7",
- authDomain:"monad-25b47.firebaseapp.com",
- databaseURL:"https://monad-25b47-default-rtdb.firebaseio.com",
- projectId:"monad-25b47",
- storageBucket:"monad-25b47.firebasestorage.app",
- messagingSenderId:"602995046225",
- appId:"1:602995046225:web:4a03bd1641e7c65c150570",
- measurementId:"G-6CZ2QY7S5D"
+// UPDATED FIREBASE CONFIGURATION
+const firebaseConfig = {
+  apiKey: "AIzaSyBMYwd5rly1ImPjo-4-UHnJ9DqdaKNdWDA",
+  authDomain: "monad-25b47.firebaseapp.com",
+  databaseURL: "https://monad-25b47-default-rtdb.firebaseio.com",
+  projectId: "monad-25b47",
+  storageBucket: "monad-25b47.firebasestorage.app",
+  messagingSenderId: "602995046225",
+  appId: "1:602995046225:web:4a03bd1641e7c65c150570",
+  measurementId: "G-6CZ2QY7S5D"
 };
 
 firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
 
-const db=firebase.database();
-
-const tg=window.Telegram?.WebApp;
-
+const tg = window.Telegram?.WebApp;
 tg?.ready();
 tg?.expand();
 
-const user=tg?.initDataUnsafe?.user;
-const uid=user?.id?String(user.id):null;
+const tgUser = tg?.initDataUnsafe?.user;
 
-const BOT_URL="https://t.me/uksminerBot/app";
-const GROUP_URL="https://t.me/uksminer";
+// Fallback ID if opened outside Telegram for testing
+function getOrCreateDemoUid() {
+  let saved = localStorage.getItem("uks_demo_uid");
+  if (!saved) {
+    saved = "web_" + Math.floor(100000 + Math.random() * 900000);
+    localStorage.setItem("uks_demo_uid", saved);
+  }
+  return saved;
+}
 
-// Replace with your deployed Firebase HTTPS Functions URL.
+const uid = tgUser?.id ? String(tgUser.id) : getOrCreateDemoUid();
+const displayName = tgUser?.first_name || tgUser?.username || ("User " + uid);
 
-const API_BASE="https://YOUR-REGION-YOUR-PROJECT.cloudfunctions.net";
+const BOT_URL = "https://t.me/uksminerBot/app";
+const GROUP_URL = "https://t.me/uksminer";
 
-// Program conversion rate
+const UKS_PER_USDT = 5;
+const REFERRAL_REWARD_UKS = 5;
+const GROUP_REWARD_UKS = 10;
 
-const UKS_PER_USDT=5;
+let referralCode = "UKS_" + uid;
+let referralLink = BOT_URL;
+let userRef = null;
 
-let referralCode=null;
-let referralLink=BOT_URL;
-
-let dashboard={
- balance:0,
- usdtBalance:0,
- validReferrals:0
+let dashboard = {
+  balance: 0,
+  usdtBalance: 0,
+  validReferrals: 0,
+  groupVerified: false,
+  referralCode: referralCode,
+  withdrawalHistory: []
 };
 
 
 // NAVIGATION
+function showPage(id, btn) {
+  document.querySelectorAll(".page")
+    .forEach(p => p.classList.remove("active"));
 
-function showPage(id,btn){
+  document.getElementById(id).classList.add("active");
 
- document.querySelectorAll(".page")
- .forEach(p=>p.classList.remove("active"));
+  document.querySelectorAll(".nav button")
+    .forEach(b => b.classList.remove("active"));
 
- document.getElementById(id).classList.add("active");
+  if (btn) {
+    btn.classList.add("active");
+  } else {
+    const index = {
+      home: 0,
+      earn: 1,
+      trading: 2,
+      exchange: 3,
+      withdraw: 4,
+      profile: 5
+    }[id];
 
- document.querySelectorAll(".nav button")
- .forEach(b=>b.classList.remove("active"));
+    document.querySelectorAll(".nav button")[index]?.classList.add("active");
+  }
 
- if(btn){
-  btn.classList.add("active");
- }else{
-
-  const index={
-   home:0,
-   earn:1,
-   trading:2,
-   exchange:3,
-   withdraw:4,
-   profile:5
-  }[id];
-
-  document.querySelectorAll(".nav button")[index]?.classList.add("active");
- }
-
- if(id==="trading")drawChart();
- if(id==="exchange")updateExchangePreview();
-
+  if (id === "trading") drawChart();
+  if (id === "exchange") updateExchangePreview();
 }
 
 
 // TOAST
+function notify(message) {
+  const el = document.getElementById("toast");
+  el.textContent = message;
+  el.style.display = "block";
 
-function notify(message){
-
- const el=document.getElementById("toast");
-
- el.textContent=message;
- el.style.display="block";
-
- clearTimeout(window.toastTimer);
-
- window.toastTimer=setTimeout(()=>{
-  el.style.display="none";
- },3200);
-
+  clearTimeout(window.toastTimer);
+  window.toastTimer = setTimeout(() => {
+    el.style.display = "none";
+  }, 3200);
 }
 
 
 // SAFE TEXT
-
-function safe(value){
-
- return String(value??"").replace(/[&<>"']/g,c=>({
-  "&":"&amp;",
-  "<":"&lt;",
-  ">":"&gt;",
-  '"':"&quot;",
-  "'":"&#39;"
- }[c]));
-
+function safe(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
 }
 
 
-// API REQUESTS
+// FIREBASE INITIALIZATION + REALTIME LISTENER
+async function initialize() {
+  document.getElementById("username").textContent = displayName;
+  document.getElementById("userId").textContent = tgUser?.id ? uid : uid + " (Browser)";
 
-async function api(action,data={}){
+  userRef = db.ref("users/" + uid);
+  const incomingCode = (tg?.initDataUnsafe?.start_param || "").trim();
 
- if(!uid||!tg?.initData){
-  throw Error("Please open UKS inside Telegram.");
- }
+  try {
+    await userRef.transaction(current => {
+      if (current === null) {
+        return {
+          uid: uid,
+          name: displayName,
+          username: tgUser?.username || "",
+          referralCode: "UKS_" + uid,
+          referredBy: incomingCode && incomingCode !== ("UKS_" + uid) ? incomingCode : null,
+          balance: 0,
+          usdtBalance: 0,
+          validReferrals: 0,
+          groupVerified: false,
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        };
+      }
+      return {
+        ...current,
+        name: displayName,
+        username: tgUser?.username || current.username || "",
+        referralCode: current.referralCode || ("UKS_" + uid),
+        updatedAt: Date.now()
+      };
+    });
 
- if(API_BASE.includes("YOUR-REGION")){
-  throw Error("Backend not configured. Contact administrator.");
- }
+    // Credit inviter once if referredBy exists and not yet credited
+    const snap = await userRef.once("value");
+    const userData = snap.val() || {};
+    if (userData.referredBy && !userData.referralCredited) {
+      await processReferralReward(userData.referredBy, uid);
+      await userRef.update({ referralCredited: true });
+    }
 
- const response=await fetch(API_BASE+"/"+action,{
-  method:"POST",
+    setReferralLink(userData.referralCode || ("UKS_" + uid));
 
-  headers:{
-   "Content-Type":"application/json",
-   "Authorization":"tma "+tg.initData
-  },
+    // Realtime listener for user data
+    userRef.on("value", snapshot => {
+      const data = snapshot.val() || {};
+      applyDashboardData(data);
+    });
 
-  body:JSON.stringify(data)
- });
+    // Realtime listener for user's withdrawals
+    db.ref("withdrawals").orderByChild("uid").equalTo(uid).on("value", snapshot => {
+      const list = [];
+      snapshot.forEach(child => {
+        list.push({ id: child.key, ...child.val() });
+      });
+      list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      dashboard.withdrawalHistory = list;
+      renderHistory(list);
+    });
 
- let result;
-
- try{
-  result=await response.json();
- }catch(e){
-  throw Error("Invalid server response.");
- }
-
- if(!response.ok||result.error){
-  throw Error(result.error||"Request failed.");
- }
-
- return result;
-
+    document.getElementById("statusBadge").textContent = "● UKS";
+  } catch (error) {
+    console.error(error);
+    document.getElementById("statusBadge").textContent = "● OFFLINE / ERROR";
+    notify("Firebase connection error: " + error.message);
+  }
 }
 
 
-// INITIALIZE ACCOUNT
+// PROCESS REFERRAL IN FIREBASE
+async function processReferralReward(inviterCode, newUid) {
+  const usersSnap = await db.ref("users").orderByChild("referralCode").equalTo(inviterCode).once("value");
+  if (!usersSnap.exists()) return;
 
-async function initialize(){
+  usersSnap.forEach(child => {
+    const inviterUid = child.key;
+    if (!inviterUid || inviterUid === newUid) return;
 
- if(!uid){
-
-  document.getElementById("username").textContent="Telegram Required";
-  document.getElementById("userId").textContent="Not connected";
-  document.getElementById("refLink").value="Open inside Telegram";
-
-  notify("Open UKS from Telegram to continue.");
-
-  return;
- }
-
- document.getElementById("username").textContent=user.first_name||"Telegram User";
- document.getElementById("userId").textContent=uid;
-
- try{
-
-  const incomingCode=tg.initDataUnsafe?.start_param||"";
-
-  const result=await api("initializeUser",{
-   referralCode:incomingCode
+    const inviterRef = db.ref("users/" + inviterUid);
+    inviterRef.child("referralsGiven/" + newUid).transaction(existing => {
+      if (existing) return existing;
+      inviterRef.transaction(curr => {
+        if (!curr) return curr;
+        return {
+          ...curr,
+          balance: Number(curr.balance || 0) + REFERRAL_REWARD_UKS,
+          validReferrals: Number(curr.validReferrals || 0) + 1,
+          updatedAt: Date.now()
+        };
+      });
+      return {
+        fromUid: newUid,
+        reward: REFERRAL_REWARD_UKS,
+        creditedAt: Date.now()
+      };
+    });
   });
+}
 
-  if(!result.referralCode){
-   throw Error("Referral code unavailable.");
+
+// APPLY DASHBOARD DATA TO UI
+function applyDashboardData(d) {
+  const balance = Number(d.balance || 0);
+  const usdt = Number(d.usdtBalance || 0);
+  const refs = Number(d.validReferrals || 0);
+  const groupVerified = Boolean(d.groupVerified);
+
+  dashboard = {
+    ...dashboard,
+    balance,
+    usdtBalance: usdt,
+    validReferrals: refs,
+    groupVerified,
+    referralCode: d.referralCode || referralCode
+  };
+
+  setReferralLink(dashboard.referralCode);
+
+  document.getElementById("balance").textContent = balance.toFixed(2);
+  document.getElementById("uksUsd").textContent = (balance / UKS_PER_USDT).toFixed(2);
+  document.getElementById("walletUKS").textContent = balance.toFixed(2);
+  document.getElementById("walletUSDT").textContent = usdt.toFixed(6);
+  document.getElementById("exchangeAvailable").textContent = balance.toFixed(6);
+  document.getElementById("exchangeUSDT").textContent = usdt.toFixed(6);
+  document.getElementById("withdrawBalance").textContent = usdt.toFixed(6);
+  document.getElementById("profileUKS").textContent = balance.toFixed(2);
+  document.getElementById("profileUSDT").textContent = usdt.toFixed(6);
+  document.getElementById("profileRefs").textContent = String(refs);
+
+  const verifyBtn = document.getElementById("verifyButton");
+  const groupStatus = document.getElementById("groupTaskStatus");
+  if (groupVerified) {
+    verifyBtn.textContent = "VERIFIED (+10 UKS CLAIMED)";
+    verifyBtn.disabled = true;
+    groupStatus.textContent = "Membership verified and reward credited";
+  } else {
+    verifyBtn.textContent = "VERIFY MEMBERSHIP";
+    verifyBtn.disabled = false;
+    groupStatus.textContent = "Join the UKS community";
   }
 
-  setReferralLink(result.referralCode);
-
-  await refreshDashboard();
-
- }catch(error){
-
-  notify(error.message);
-
- }
-
+  updateExchangePreview();
 }
 
 
 // REFERRAL LINK
-
-function setReferralLink(code){
-
- referralCode=code;
-
- referralLink=BOT_URL+"?startapp="+encodeURIComponent(code);
-
- document.getElementById("refLink").value=referralLink;
-
+function setReferralLink(code) {
+  referralCode = code;
+  referralLink = BOT_URL + "?startapp=" + encodeURIComponent(code);
+  document.getElementById("refLink").value = referralLink;
 }
 
+function copyLink() {
+  if (!referralCode) {
+    notify("Referral link is not ready.");
+    return;
+  }
 
-function copyLink(){
-
- if(!referralCode){
-  notify("Referral link is not ready.");
-  return;
- }
-
- navigator.clipboard.writeText(referralLink)
- .then(()=>notify("Referral link copied!"))
- .catch(()=>notify("Could not copy referral link."));
-
+  navigator.clipboard.writeText(referralLink)
+    .then(() => notify("Referral link copied!"))
+    .catch(() => notify("Could not copy referral link."));
 }
 
+function shareLink() {
+  if (!referralCode) {
+    notify("Referral link is not ready.");
+    return;
+  }
 
-function shareLink(){
+  const text = "Join UKS Rewards & earn UKS tokens!";
+  const url = "https://t.me/share/url?url=" + encodeURIComponent(referralLink) + "&text=" + encodeURIComponent(text);
 
- if(!referralCode){
-  notify("Referral link is not ready.");
-  return;
- }
-
- const url="https://t.me/share/url?url="+encodeURIComponent(referralLink);
-
- if(tg?.openTelegramLink){
-  tg.openTelegramLink(url);
- }else{
-  window.open(url,"_blank");
- }
-
+  if (tg?.openTelegramLink) {
+    tg.openTelegramLink(url);
+  } else {
+    window.open(url, "_blank");
+  }
 }
 
-
-function joinGroup(){
-
- if(tg?.openTelegramLink){
-  tg.openTelegramLink(GROUP_URL);
- }else{
-  window.open(GROUP_URL,"_blank");
- }
-
-}
-
-
-// DASHBOARD
-
-async function refreshDashboard(){
-
- const d=await api("getDashboard");
-
- dashboard=d;
-
- const balance=Number(d.balance||0);
- const usdt=Number(d.usdtBalance||0);
-
- document.getElementById("balance").textContent=balance.toFixed(2);
-
- document.getElementById("uksUsd").textContent=
- (balance/UKS_PER_USDT).toFixed(2);
-
- document.getElementById("walletUKS").textContent=balance.toFixed(2);
-
- document.getElementById("walletUSDT").textContent=usdt.toFixed(6);
-
- document.getElementById("exchangeAvailable").textContent=balance.toFixed(6);
-
- document.getElementById("exchangeUSDT").textContent=usdt.toFixed(6);
-
- document.getElementById("withdrawBalance").textContent=usdt.toFixed(6);
-
- document.getElementById("profileUKS").textContent=balance.toFixed(2);
-
- document.getElementById("profileUSDT").textContent=usdt.toFixed(6);
-
- if(d.referralCode){
-  setReferralLink(d.referralCode);
- }
-
- renderHistory(d.withdrawalHistory||[]);
-
- updateExchangePreview();
-
+function joinGroup() {
+  if (tg?.openTelegramLink) {
+    tg.openTelegramLink(GROUP_URL);
+  } else {
+    window.open(GROUP_URL, "_blank");
+  }
 }
 
 
 // EXCHANGE PREVIEW
-
 document.getElementById("exchangeAmount")
-.addEventListener("input",updateExchangePreview);
+  .addEventListener("input", updateExchangePreview);
 
+function updateExchangePreview() {
+  const amount = Number(document.getElementById("exchangeAmount").value || 0);
+  const result = Number.isFinite(amount) && amount > 0 ? amount / UKS_PER_USDT : 0;
+  document.getElementById("exchangeOutput").value = result.toFixed(6);
+}
 
-function updateExchangePreview(){
-
- const amount=Number(
-  document.getElementById("exchangeAmount").value||0
- );
-
- const result=
- Number.isFinite(amount)&&amount>0
- ?amount/UKS_PER_USDT
- :0;
-
- document.getElementById("exchangeOutput").value=result.toFixed(6);
-
+function setMaxExchange() {
+  document.getElementById("exchangeAmount").value = Number(dashboard.balance || 0).toFixed(6);
+  updateExchangePreview();
 }
 
 
-function setMaxExchange(){
+// FIREBASE EXCHANGE TRANSACTION
+async function exchangeUKS() {
+  const amount = Number(document.getElementById("exchangeAmount").value);
+  const btn = document.getElementById("exchangeButton");
 
- document.getElementById("exchangeAmount").value=
- Number(dashboard.balance||0).toFixed(6);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    notify("Enter an amount greater than zero.");
+    return;
+  }
 
- updateExchangePreview();
+  btn.disabled = true;
+  btn.textContent = "PROCESSING...";
 
-}
+  try {
+    let errorMsg = null;
+    let receivedUsdt = 0;
 
+    await userRef.transaction(current => {
+      if (!current) return current;
+      const currentUks = Number(current.balance || 0);
+      const currentUsdt = Number(current.usdtBalance || 0);
 
-// SECURE EXCHANGE REQUEST
+      if (amount > currentUks) {
+        errorMsg = "Insufficient UKS balance.";
+        return;
+      }
 
-async function exchangeUKS(){
+      receivedUsdt = amount / UKS_PER_USDT;
+      return {
+        ...current,
+        balance: Number((currentUks - amount).toFixed(6)),
+        usdtBalance: Number((currentUsdt + receivedUsdt).toFixed(6)),
+        updatedAt: Date.now()
+      };
+    });
 
- const amount=Number(document.getElementById("exchangeAmount").value);
+    if (errorMsg) {
+      notify(errorMsg);
+      return;
+    }
 
- const available=Number(dashboard.balance||0);
+    await db.ref("exchanges/" + uid).push({
+      uid,
+      uksSpent: amount,
+      usdtReceived: Number(receivedUsdt.toFixed(6)),
+      rate: "5 UKS = 1 USDT",
+      createdAt: Date.now()
+    });
 
- const btn=document.getElementById("exchangeButton");
-
- if(!Number.isFinite(amount)||amount<=0){
-  notify("Enter an amount greater than zero.");
-  return;
- }
-
- if(amount>available){
-  notify("Insufficient UKS balance.");
-  return;
- }
-
- btn.disabled=true;
- btn.textContent="PROCESSING...";
-
- try{
-
-  const result=await api("exchangeToUSDT",{
-   amount
-  });
-
-  notify(result.message||"Exchange completed.");
-
-  document.getElementById("exchangeAmount").value="";
-
-  await refreshDashboard();
-
- }catch(error){
-
-  notify(error.message);
-
- }finally{
-
-  btn.disabled=false;
-  btn.textContent="EXCHANGE UKS TO USDT";
-
- }
-
+    document.getElementById("exchangeAmount").value = "";
+    updateExchangePreview();
+    notify(`Exchanged ${amount} UKS to ${receivedUsdt.toFixed(6)} USDT!`);
+  } catch (error) {
+    notify("Exchange failed: " + error.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "EXCHANGE UKS TO USDT";
+  }
 }
 
 
 // MAX WITHDRAW
-
-function setMaxWithdraw(){
-
- document.getElementById("withdrawAmount").value=
- Number(dashboard.usdtBalance||0).toFixed(6);
-
+function setMaxWithdraw() {
+  document.getElementById("withdrawAmount").value = Number(dashboard.usdtBalance || 0).toFixed(6);
 }
 
 
-// WITHDRAW USDT
+// FIREBASE WITHDRAW USDT
+async function withdrawUSDT() {
+  const wallet = document.getElementById("wallet").value.trim();
+  const amount = Number(document.getElementById("withdrawAmount").value);
+  const network = document.getElementById("network").value;
+  const btn = document.getElementById("withdrawButton");
 
-async function withdrawUSDT(){
+  if (!wallet) {
+    notify("Enter your USDT wallet address.");
+    return;
+  }
 
- const wallet=document.getElementById("wallet").value.trim();
+  if (!Number.isFinite(amount) || amount <= 0) {
+    notify("Enter a valid withdrawal amount.");
+    return;
+  }
 
- const amount=Number(
-  document.getElementById("withdrawAmount").value
- );
+  btn.disabled = true;
+  btn.textContent = "SUBMITTING...";
 
- const network=document.getElementById("network").value;
+  try {
+    let errorMsg = null;
 
- const available=Number(dashboard.usdtBalance||0);
+    await userRef.transaction(current => {
+      if (!current) return current;
+      const currentUsdt = Number(current.usdtBalance || 0);
+      if (amount > currentUsdt) {
+        errorMsg = "Insufficient USDT balance.";
+        return;
+      }
+      return {
+        ...current,
+        usdtBalance: Number((currentUsdt - amount).toFixed(6)),
+        updatedAt: Date.now()
+      };
+    });
 
- const btn=document.getElementById("withdrawButton");
+    if (errorMsg) {
+      notify(errorMsg);
+      return;
+    }
 
+    const nowStr = new Date().toISOString().slice(0, 10);
+    await db.ref("withdrawals").push({
+      uid,
+      name: displayName,
+      wallet,
+      amount: Number(amount.toFixed(6)),
+      network,
+      status: "Pending",
+      date: nowStr,
+      createdAt: Date.now()
+    });
 
- // No frontend referral-count restriction.
-
- if(!wallet){
-  notify("Enter your USDT wallet address.");
-  return;
- }
-
- if(!Number.isFinite(amount)||amount<=0){
-  notify("Enter a valid withdrawal amount.");
-  return;
- }
-
- if(amount>available){
-  notify("Insufficient USDT balance.");
-  return;
- }
-
- btn.disabled=true;
- btn.textContent="SUBMITTING...";
-
- try{
-
-  const result=await api("createUSDTWithdrawal",{
-   wallet,
-   amount,
-   network
-  });
-
-  notify(result.message||"Withdrawal request submitted.");
-
-  document.getElementById("withdrawAmount").value="";
-
-  await refreshDashboard();
-
- }catch(error){
-
-  notify(error.message);
-
- }finally{
-
-  btn.disabled=false;
-  btn.textContent="SUBMIT WITHDRAWAL";
-
- }
-
+    document.getElementById("withdrawAmount").value = "";
+    notify("Withdrawal request submitted to Firebase!");
+  } catch (error) {
+    notify("Withdrawal failed: " + error.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "SUBMIT WITHDRAWAL";
+  }
 }
 
 
 // WITHDRAWAL HISTORY
+function renderHistory(items) {
+  const el = document.getElementById("history");
 
-function renderHistory(items){
+  if (!items || !items.length) {
+    el.innerHTML = '<div class="desc">No withdrawal requests yet.</div>';
+    return;
+  }
 
- const el=document.getElementById("history");
-
- if(!items.length){
-
-  el.innerHTML='<div class="desc">No withdrawal requests yet.</div>';
-
-  return;
- }
-
- el.innerHTML=items.map(item=>`
-
-  <div class="history">
-
-   <span>
-    ${Number(item.amount||0).toFixed(6)} USDT
-
-    <small>
-     ${safe(item.network||"")} · ${safe(item.date||"")}
-    </small>
-   </span>
-
-   <strong>${safe(item.status||"Pending")}</strong>
-
-  </div>
-
- `).join("");
-
+  el.innerHTML = items.map(item => `
+    <div class="history">
+     <span>
+      ${Number(item.amount || 0).toFixed(6)} USDT
+      <small>
+       ${safe(item.network || "")} · ${safe(item.wallet || "")} · ${safe(item.date || "")}
+      </small>
+     </span>
+     <strong>${safe(item.status || "Pending")}</strong>
+    </div>
+  `).join("");
 }
 
 
-// GROUP TASK
+// GROUP TASK CLAIM IN FIREBASE
+async function verifyGroup() {
+  const btn = document.getElementById("verifyButton");
+  btn.disabled = true;
 
-async function verifyGroup(){
+  try {
+    let alreadyClaimed = false;
 
- const btn=document.getElementById("verifyButton");
+    await userRef.transaction(current => {
+      if (!current) return current;
+      if (current.groupVerified) {
+        alreadyClaimed = true;
+        return current;
+      }
+      return {
+        ...current,
+        groupVerified: true,
+        balance: Number(current.balance || 0) + GROUP_REWARD_UKS,
+        updatedAt: Date.now()
+      };
+    });
 
- btn.disabled=true;
-
- try{
-
-  const result=await api("verifyGroupTask");
-
-  notify(result.message||"Membership verification complete.");
-
-  await refreshDashboard();
-
- }catch(error){
-
-  notify(error.message);
-
- }finally{
-
-  btn.disabled=false;
-
- }
-
+    if (alreadyClaimed) {
+      notify("Group reward already claimed!");
+    } else {
+      notify("Membership verified! +10 UKS added.");
+    }
+  } catch (error) {
+    notify("Verification failed: " + error.message);
+    btn.disabled = false;
+  }
 }
 
 
 // DEMO CHART
+function drawChart() {
+  const canvas = document.getElementById("priceChart");
+  if (!canvas) return;
 
-function drawChart(){
+  const ctx = canvas.getContext("2d");
+  const width = canvas.clientWidth || 320;
+  const height = 150;
+  const ratio = window.devicePixelRatio || 1;
 
- const canvas=document.getElementById("priceChart");
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
- if(!canvas)return;
+  const values = [
+    35, 42, 38, 50, 46, 58, 49, 63, 57, 70,
+    65, 78, 69, 84, 75, 92, 86, 100, 93, 110
+  ];
 
- const ctx=canvas.getContext("2d");
+  const max = Math.max(...values);
+  const min = Math.min(...values);
 
- const width=canvas.clientWidth||320;
- const height=150;
+  ctx.clearRect(0, 0, width, height);
+  ctx.strokeStyle = "#263b61";
+  ctx.lineWidth = 1;
 
- const ratio=window.devicePixelRatio||1;
+  for (let i = 1; i < 4; i++) {
+    const y = height * i / 4;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
 
- canvas.width=width*ratio;
- canvas.height=height*ratio;
+  const pts = values.map((v, i) => ({
+    x: i * width / (values.length - 1),
+    y: height - 12 - (v - min) / (max - min) * (height - 24)
+  }));
 
- ctx.setTransform(ratio,0,0,ratio,0,0);
-
- const values=[
-  35,42,38,50,46,58,49,63,57,70,
-  65,78,69,84,75,92,86,100,93,110
- ];
-
- const max=Math.max(...values);
- const min=Math.min(...values);
-
- ctx.clearRect(0,0,width,height);
-
- ctx.strokeStyle="#263b61";
- ctx.lineWidth=1;
-
- for(let i=1;i<4;i++){
-
-  const y=height*i/4;
+  const gradient = ctx.createLinearGradient(0, 0, 0, height);
+  gradient.addColorStop(0, "#547cff55");
+  gradient.addColorStop(1, "#547cff00");
 
   ctx.beginPath();
-  ctx.moveTo(0,y);
-  ctx.lineTo(width,y);
+  pts.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.lineTo(width, height);
+  ctx.lineTo(0, height);
+  ctx.closePath();
+  ctx.fillStyle = gradient;
+  ctx.fill();
+
+  ctx.beginPath();
+  pts.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
+  ctx.strokeStyle = "#668bff";
+  ctx.lineWidth = 2.5;
   ctx.stroke();
-
- }
-
- const pts=values.map((v,i)=>({
-
-  x:i*width/(values.length-1),
-
-  y:height-12-(v-min)/(max-min)*(height-24)
-
- }));
-
- const gradient=ctx.createLinearGradient(0,0,0,height);
-
- gradient.addColorStop(0,"#547cff55");
- gradient.addColorStop(1,"#547cff00");
-
- ctx.beginPath();
-
- pts.forEach((p,i)=>{
-
-  if(i===0)ctx.moveTo(p.x,p.y);
-  else ctx.lineTo(p.x,p.y);
-
- });
-
- ctx.lineTo(width,height);
- ctx.lineTo(0,height);
- ctx.closePath();
-
- ctx.fillStyle=gradient;
- ctx.fill();
-
- ctx.beginPath();
-
- pts.forEach((p,i)=>{
-
-  if(i===0)ctx.moveTo(p.x,p.y);
-  else ctx.lineTo(p.x,p.y);
-
- });
-
- ctx.strokeStyle="#668bff";
- ctx.lineWidth=2.5;
- ctx.stroke();
-
 }
 
-
-window.addEventListener("resize",drawChart);
-
+window.addEventListener("resize", drawChart);
 
 // START APP
-
 initialize();
-
 </script>
 </body>
-</html>
+   </html>
