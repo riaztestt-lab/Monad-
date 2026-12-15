@@ -1,403 +1,1286 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Monad Miner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#080d1c">
+<title>UKS Rewards & Exchange</title>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:#090e1c;color:white;font-family:Arial,sans-serif;padding-bottom:85px}
-header{background:linear-gradient(135deg,#6944e8,#25105c);padding:22px;text-align:center;border-radius:0 0 24px 24px}
-header h2{font-size:25px}
-.price{margin-top:10px;color:#ded2ff;font-size:14px}
-.container{max-width:550px;margin:auto;padding:16px}
-.card{background:#151e32;border:1px solid #2b3855;border-radius:18px;padding:18px;margin-bottom:15px}
-.card h3{color:#c9b7ff;margin-bottom:12px}
-.balance{text-align:center}
-.balance h1{font-size:36px;color:#b397ff;margin:12px 0}
-.muted{font-size:13px;color:#9ba9c4}
-button{width:100%;border:0;border-radius:12px;padding:14px;background:#7950ed;color:white;font-weight:bold;font-size:15px;margin-top:10px;cursor:pointer}
-button:disabled{opacity:.45;cursor:not-allowed}
-.green{background:#159c71}
-.dark{background:#293754}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+:root{
+ --bg:#080d1c;
+ --panel:#111b31;
+ --panel2:#172542;
+ --blue:#547cff;
+ --gold:#ffc86c;
+ --green:#32d69a;
+ --red:#ff6b7c;
+ --muted:#91a0ba;
+ --white:#f5f7ff;
+ --border:#ffffff14;
+}
+
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ background:var(--bg);
+ color:var(--white);
+ font-family:Inter,Arial,sans-serif;
+ background-image:radial-gradient(ellipse at 50% 0%,#203d7c 0%,transparent 48%);
+}
+
+button,input,select{font-family:inherit}
+button{cursor:pointer}
+
+.app{max-width:480px;margin:auto;padding:16px 16px 105px}
+
+header{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ padding:9px 0 22px
+}
+
+.brand{display:flex;align-items:center;gap:11px}
+
+.logo{
+ width:44px;height:44px;border-radius:14px;
+ display:grid;place-items:center;
+ background:linear-gradient(135deg,#527cff,#26d3e7);
+ font-size:24px;font-weight:900;
+ box-shadow:0 5px 25px #527cff55;
+}
+
+.brand h2{margin:0;font-size:21px;letter-spacing:2px}
+.brand small{font-size:9px;color:var(--muted);letter-spacing:2px}
+
+.online{
+ font-size:10px;color:var(--green);
+ background:#15352e;padding:9px 12px;border-radius:30px
+}
+
 .page{display:none}
 .page.active{display:block}
-nav{position:fixed;bottom:0;left:0;width:100%;display:flex;background:#111a2c;border-top:1px solid #2c3851;padding:9px 3px;z-index:5}
-nav button{width:25%;background:transparent;margin:0;padding:9px 2px;color:#aeb9d0;font-size:12px}
-nav button.active{color:#bda7ff}
-input{width:100%;padding:13px;margin-top:10px;background:#0c1425;color:white;border:1px solid #384967;border-radius:10px}
-.progress{height:9px;background:#293754;border-radius:10px;overflow:hidden;margin:15px 0}
-.progress div{height:100%;width:0;background:#a58aff}
-#toast{display:none;position:fixed;top:18px;left:50%;transform:translateX(-50%);background:#293754;padding:13px 18px;border-radius:10px;z-index:20;max-width:90%;text-align:center}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.small{font-size:12px;color:#9ba9c4;margin-top:8px}
+
+.heading{
+ display:flex;justify-content:space-between;
+ align-items:center;margin:23px 2px 13px
+}
+
+.heading h3{font-size:16px;margin:0}
+.heading span{font-size:9px;color:var(--muted);letter-spacing:1px}
+
+.hero{
+ padding:25px 21px;border-radius:24px;
+ background:linear-gradient(135deg,#203d83,#192752 60%,#14203c);
+ border:1px solid #ffffff19;position:relative;overflow:hidden;
+}
+
+.hero:after{
+ content:"";position:absolute;width:190px;height:190px;
+ border-radius:50%;background:#ffffff0b;right:-75px;top:-85px;
+}
+
+.eyebrow{font-size:10px;letter-spacing:2px;color:#c2d0ff}
+.label{font-size:12px;color:#c3d0ed;margin-top:23px}
+.balance{font-size:39px;font-weight:900;letter-spacing:-2px;margin:6px 0}
+.balance span{font-size:16px;color:var(--gold)}
+.usd{font-size:12px;color:#b8c6e6}
+
+.hero-bottom{
+ display:flex;justify-content:space-between;
+ align-items:center;margin-top:22px
+}
+
+.hero-bottom small{font-size:10px;color:#b9c7e9}
+.hero-bottom strong{display:block;margin-top:6px;font-size:13px}
+
+.coin{
+ width:47px;height:47px;border-radius:50%;
+ display:grid;place-items:center;
+ background:linear-gradient(135deg,#ffe7a6,#e9a83c);
+ color:#583d0a;font-size:22px;font-weight:900;
+}
+
+.card{
+ background:var(--panel);
+ border:1px solid var(--border);
+ border-radius:19px;padding:17px;margin-top:12px
+}
+
+.card-title{font-size:14px;font-weight:800}
+
+.desc{
+ font-size:11px;color:var(--muted);
+ line-height:1.8;margin-top:8px
+}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.stat{
+ background:var(--panel);border:1px solid var(--border);
+ border-radius:16px;padding:15px
+}
+
+.stat strong{display:block;font-size:20px;margin-top:9px}
+.stat small{color:var(--muted);font-size:10px}
+
+.btn{
+ border:0;border-radius:12px;padding:13px 15px;
+ background:linear-gradient(110deg,#527cff,#7865ff);
+ color:white;font-size:11px;font-weight:800;
+}
+
+.btn.full{width:100%;margin-top:13px}
+.btn.gold{background:linear-gradient(110deg,#fbd582,#e9a73d);color:#251908}
+.btn.secondary{background:#233252;border:1px solid var(--border)}
+.btn.danger{background:#6d293b}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+.input-label{display:block;font-size:11px;margin-top:17px}
+
+.field{
+ width:100%;padding:14px;border-radius:12px;
+ background:#091225;border:1px solid var(--border);
+ outline:none;color:white;font-size:12px;margin-top:8px;
+}
+
+.field:focus{border-color:var(--blue)}
+
+.refbox{
+ display:flex;align-items:center;gap:7px;padding:6px;
+ background:#091225;border:1px solid var(--border);
+ border-radius:12px;margin-top:15px
+}
+
+.refbox input{
+ width:100%;min-width:0;border:0;outline:none;
+ background:none;color:white;font-size:10px;padding:8px
+}
+
+.task{
+ display:flex;align-items:center;gap:12px;
+ padding:13px 0;border-bottom:1px solid var(--border)
+}
+
+.task-icon{
+ width:43px;height:43px;display:grid;place-items:center;
+ border-radius:13px;background:#23375e;font-size:19px
+}
+
+.task-info{flex:1}
+.task-info strong{font-size:12px}
+
+.task-info small{
+ display:block;color:var(--muted);
+ font-size:10px;margin-top:5px
+}
+
+.reward{color:var(--gold);font-size:12px;font-weight:800}
+
+.note{
+ font-size:10px;color:var(--muted);
+ line-height:1.8;margin-top:12px
+}
+
+.history{
+ display:flex;justify-content:space-between;gap:10px;
+ padding:13px 0;border-bottom:1px solid var(--border);
+ font-size:11px
+}
+
+.history small{
+ display:block;color:var(--muted);margin-top:5px
+}
+
+.pair{font-size:11px;color:var(--muted);letter-spacing:1px}
+.market-price{font-size:32px;font-weight:900;margin-top:8px}
+.positive{color:var(--green);font-size:12px;margin-top:7px}
+
+.nav{
+ position:fixed;bottom:0;left:0;right:0;
+ background:#0b1426ee;backdrop-filter:blur(20px);
+ border-top:1px solid var(--border);z-index:10;
+ display:flex;justify-content:center
+}
+
+.nav-inner{
+ width:480px;display:grid;
+ grid-template-columns:repeat(6,1fr);
+ padding:8px 4px calc(8px + env(safe-area-inset-bottom))
+}
+
+.nav button{
+ background:none;border:0;color:var(--muted);
+ display:flex;flex-direction:column;align-items:center;
+ gap:4px;font-size:9px;padding:6px 1px
+}
+
+.nav button b{font-size:19px}
+.nav button.active{color:#8caaff}
+
+.toast{
+ display:none;position:fixed;bottom:95px;left:50%;
+ transform:translateX(-50%);background:#243657;
+ padding:13px 18px;border-radius:12px;
+ font-size:11px;z-index:20;max-width:90%;text-align:center
+}
+
+.pill{
+ display:inline-block;border-radius:30px;padding:6px 9px;
+ font-size:9px;background:#183b34;color:var(--green)
+}
+
+.warning{
+ background:#392c1b;border:1px solid #8b6836;
+ border-radius:12px;padding:13px;font-size:10px;
+ line-height:1.8;color:#f7dca7;margin-top:13px
+}
 </style>
 </head>
 
 <body>
-<div id="toast"></div>
+<div class="app">
 
 <header>
-<h2>⛏ MONAD MINER</h2>
-<div class="price">MON Price: <span id="monPrice">Loading...</span></div>
+ <div class="brand">
+  <div class="logo">U</div>
+  <div>
+   <h2>UKS</h2>
+   <small>REWARD ECOSYSTEM</small>
+  </div>
+ </div>
+ <div class="online">● ONLINE</div>
 </header>
 
-<div class="container">
-
 <!-- HOME -->
-<section id="home" class="page active">
-<div class="card balance">
-<p class="muted">TOTAL TOKEN BALANCE</p>
-<h1><span id="balance">0</span></h1>
-<p class="muted">MONAD MINER TOKEN</p>
-</div>
+<section class="page active" id="home">
 
-<div class="card">
-<h3>⛏ Mining Center</h3>
-<div class="row">
-<span class="muted">Mining Reward</span>
-<strong>200 TOKEN</strong>
-</div>
-<div class="row" style="margin-top:12px">
-<span class="muted">Mining Duration</span>
-<strong>3 Hours</strong>
-</div>
-<div class="progress"><div id="progressBar"></div></div>
-<h2 id="timer" style="text-align:center;margin:15px">03:00:00</h2>
-<p id="miningStatus" class="muted" style="text-align:center">Ready to start mining</p>
-<button id="startBtn" onclick="startMining()">🚀 START MINING</button>
-<button id="claimBtn" class="green" onclick="claimMining()" disabled>🎁 CLAIM 200 TOKEN</button>
-</div>
+ <div class="hero">
+  <div class="eyebrow">✦ YOUR UKS WALLET</div>
+  <div class="label">Available UKS Balance</div>
+  <div class="balance"><span id="balance">0.00</span> <span>UKS</span></div>
+  <div class="usd">Estimated value: $<span id="uksUsd">0.00</span></div>
 
-<div class="card">
-<h3>📊 Account</h3>
-<p class="muted">Telegram ID: <span id="telegramId">Loading...</span></p>
-<p class="muted" style="margin-top:8px">Username: <span id="username">Guest</span></p>
-</div>
+  <div class="hero-bottom">
+   <div>
+    <small>Exchange Rate</small>
+    <strong>5 UKS = 1 USDT</strong>
+   </div>
+   <div class="coin">U</div>
+  </div>
+ </div>
+
+ <div class="heading">
+  <h3>Quick Actions</h3>
+  <span>YOUR WALLET</span>
+ </div>
+
+ <div class="grid">
+  <button class="btn" onclick="showPage('exchange')">⇄ Exchange</button>
+  <button class="btn gold" onclick="showPage('withdraw')">↗ Withdraw USDT</button>
+  <button class="btn secondary" onclick="showPage('trading')">📈 UKS Trading</button>
+  <button class="btn secondary" onclick="showPage('earn')">＋ Earn UKS</button>
+ </div>
+
+ <div class="heading">
+  <h3>Wallet Balances</h3>
+  <span>ASSETS</span>
+ </div>
+
+ <div class="grid">
+  <div class="stat">
+   <small>UKS Balance</small>
+   <strong><span id="walletUKS">0.00</span></strong>
+   <small>UKS Token</small>
+  </div>
+
+  <div class="stat">
+   <small>USDT Balance</small>
+   <strong><span id="walletUSDT">0.00</span></strong>
+   <small>USDT</small>
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="card-title">💱 Convert UKS to USDT</div>
+  <div class="desc">Exchange your UKS tokens into USDT at the program rate.</div>
+
+  <div class="history">
+   <span>Exchange rate</span>
+   <strong>5 UKS = 1 USDT</strong>
+  </div>
+
+  <button class="btn full gold" onclick="showPage('exchange')">EXCHANGE NOW</button>
+ </div>
 </section>
 
 <!-- EARN -->
-<section id="earn" class="page">
-<div class="card">
-<h3>🎁 Referral Program</h3>
-<h2>2,500 TOKEN</h2>
-<p class="muted" style="margin-top:8px">Earn 2,500 TOKEN for each eligible new referral.</p>
-<input id="refLink" readonly placeholder="Referral link">
-<button onclick="copyReferral()">COPY REFERRAL LINK</button>
-</div>
+<section class="page" id="earn">
 
-<div class="card">
-<h3>👥 Telegram Group Bonus</h3>
-<h2>1,000 TOKEN</h2>
-<p class="muted" style="margin-top:8px">Join our official Telegram group to become eligible.</p>
-<button class="dark" onclick="openGroup()">JOIN TELEGRAM GROUP</button>
-<button class="green" onclick="claimGroupBonus()">CLAIM GROUP BONUS</button>
-<p class="small">Membership must be verified by the secure backend before the bonus is credited.</p>
-</div>
+ <div class="heading">
+  <h3>Earn UKS</h3>
+  <span>REWARD CENTER</span>
+ </div>
+
+ <div class="card">
+  <div class="card-title">👥 Invite Friends</div>
+
+  <div style="font-size:23px;color:var(--gold);font-weight:900;margin-top:12px">
+   +5 UKS
+  </div>
+
+  <div class="desc">
+   Per valid referral. Invite friends and earn 5 UKS for every eligible referral.
+  </div>
+
+  <div class="refbox">
+   <input id="refLink" readonly value="Loading referral link...">
+   <button class="btn" onclick="copyLink()">COPY</button>
+  </div>
+
+  <button class="btn full" onclick="shareLink()">INVITE FRIENDS ↗</button>
+ </div>
+
+ <div class="card">
+  <div class="task">
+   <div class="task-icon">📢</div>
+
+   <div class="task-info">
+    <strong>Join Official Telegram Group</strong>
+    <small>Join the UKS community</small>
+   </div>
+
+   <div class="reward">+10 UKS</div>
+  </div>
+
+  <button class="btn full" onclick="joinGroup()">JOIN OFFICIAL GROUP</button>
+
+  <button class="btn full secondary" id="verifyButton" onclick="verifyGroup()">
+   VERIFY MEMBERSHIP
+  </button>
+
+  <div class="note">
+   Your membership must be verified before the reward is credited.
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="card-title">Referral Rewards</div>
+  <div class="desc">
+   5 UKS for each valid referral. Rewards are credited after server-side verification.
+   Self-referrals, duplicate accounts and fraudulent activity are not eligible.
+  </div>
+ </div>
+
 </section>
 
-<!-- WALLET -->
-<section id="wallet" class="page">
-<div class="card">
-<h3>💰 Wallet</h3>
-<p class="muted">Available Balance</p>
-<h1 style="margin:12px 0;color:#b397ff"><span id="walletBalance">0</span> TOKEN</h1>
-<p class="muted">Withdraw will open on 31 December 2026.</p>
-<button class="dark" onclick="withdraw('Binance')">BINANCE</button>
-<button class="dark" onclick="withdraw('Bybit')">BYBIT</button>
-<button class="dark" onclick="withdraw('Bitget')">BITGET</button>
-</div>
+<!-- TRADING -->
+<section class="page" id="trading">
+
+ <div class="heading">
+  <h3>UKS Trading</h3>
+  <span>MARKET</span>
+ </div>
+
+ <div class="card">
+  <div class="pair">UKS / USDT</div>
+
+  <div class="market-price">$<span id="marketPrice">0.20</span></div>
+
+  <div class="positive">● </div>
+
+  <canvas id="priceChart" style="width:100%;height:150px;margin-top:20px"></canvas>
+
+  <div class="note">
+   Illustrative chart based on the program exchange rate.
+   This is not a live market quote or an exchange listing.
+  </div>
+ </div>
+
+ <div class="grid">
+  <div class="stat">
+   <small>Conversion Rate</small>
+   <strong>0.20</strong>
+   <small>USDT per UKS</small>
+  </div>
+
+  <div class="stat">
+   <small>Trading Pair</small>
+   <strong>UKS/USDT</strong>
+   <small>Program conversion</small>
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="card-title">Trade & Convert</div>
+  <div class="desc">
+   Use the Exchange page to convert UKS into USDT.
+   This interface does not execute market orders.
+  </div>
+
+  <button class="btn full gold" onclick="showPage('exchange')">
+   OPEN UKS EXCHANGE
+  </button>
+ </div>
+
+</section>
+
+<!-- EXCHANGE -->
+<section class="page" id="exchange">
+
+ <div class="heading">
+  <h3>UKS Exchange</h3>
+  <span>CONVERT</span>
+ </div>
+
+ <div class="card">
+  <div class="card-title">⇄ Convert UKS to USDT</div>
+
+  <div class="desc">
+   Convert any positive amount of your available UKS balance into USDT.
+   No fixed minimum exchange amount.
+  </div>
+
+  <div class="history">
+   <span>Available UKS</span>
+   <strong><span id="exchangeAvailable">0.00</span> UKS</strong>
+  </div>
+
+  <div class="history">
+   <span>Exchange rate</span>
+   <strong>5 UKS = 1 USDT</strong>
+  </div>
+
+  <label class="input-label">UKS Amount</label>
+  <input class="field" id="exchangeAmount" type="number" min="0" step="any" placeholder="Enter any amount">
+
+  <div style="display:flex;justify-content:space-between;margin-top:9px">
+   <span class="desc">Available balance</span>
+   <button class="btn secondary" style="padding:6px 10px" onclick="setMaxExchange()">MAX</button>
+  </div>
+
+  <label class="input-label">You Receive (USDT)</label>
+  <input class="field" id="exchangeOutput" readonly value="0.000000">
+
+  <button class="btn full gold" id="exchangeButton" onclick="exchangeUKS()">
+   EXCHANGE UKS TO USDT
+  </button>
+
+  <div class="warning">
+   Exchange requests are processed by the UKS server.
+   Your UKS balance will only be deducted after the server confirms the exchange.
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="card-title">Your USDT Wallet</div>
+
+  <div style="font-size:28px;font-weight:900;margin-top:12px">
+   <span id="exchangeUSDT">0.000000</span> USDT
+  </div>
+
+  <div class="desc">
+   Your converted USDT balance is available for eligible withdrawal requests.
+  </div>
+
+  <button class="btn full" onclick="showPage('withdraw')">
+   WITHDRAW USDT ↗
+  </button>
+ </div>
+
+</section>
+
+<!-- WITHDRAW -->
+<section class="page" id="withdraw">
+
+ <div class="heading">
+  <h3>Withdraw USDT</h3>
+  <span>PAYOUT</span>
+ </div>
+
+ <div class="card">
+  <div class="card-title">💵 Available USDT</div>
+
+  <div style="font-size:31px;font-weight:900;margin-top:10px">
+   <span id="withdrawBalance">0.000000</span> USDT
+  </div>
+
+  <div class="desc">
+   Withdraw your converted USDT balance to your wallet.
+  </div>
+ </div>
+
+ <!-- REFERRAL ELIGIBILITY SECTION REMOVED -->
+
+ <div class="card">
+  <div class="card-title">USDT Withdrawal Request</div>
+
+  <label class="input-label">Network</label>
+
+  <select class="field" id="network">
+   <option value="TON">TON Network (USDT Jetton)</option>
+   <option value="TRC20">TRON Network (TRC20)</option>
+  </select>
+
+  <label class="input-label">USDT Wallet Address</label>
+
+  <input class="field" id="wallet" placeholder="Enter your USDT wallet address">
+
+  <label class="input-label">Amount (USDT)</label>
+
+  <input class="field" id="withdrawAmount" type="number" min="0" step="any" placeholder="Enter amount">
+
+  <div style="display:flex;justify-content:space-between;margin-top:9px">
+   <span class="desc">Available USDT</span>
+   <button class="btn secondary" style="padding:6px 10px" onclick="setMaxWithdraw()">MAX</button>
+  </div>
+
+  <div class="note">
+   No fixed minimum withdrawal amount is set in this interface.
+   Network fees and server-side checks may apply.
+  </div>
+
+  <button class="btn full gold" id="withdrawButton" onclick="withdrawUSDT()">
+   SUBMIT WITHDRAWAL
+  </button>
+ </div>
+
+ <div class="heading">
+  <h3>Withdrawal History</h3>
+ </div>
+
+ <div class="card" id="history">
+  <div class="desc">No withdrawal requests yet.</div>
+ </div>
+
 </section>
 
 <!-- PROFILE -->
-<section id="profile" class="page">
-<div class="card">
-<h3>👤 Profile</h3>
-<p>Telegram Name: <span id="profileName">Guest</span></p>
-<p style="margin-top:10px">Telegram ID: <span id="profileId">-</span></p>
-</div>
-<div class="card">
-<h3>📜 Reward Rules</h3>
-<p class="muted">Mining: 200 TOKEN every 3 hours.</p>
-<p class="muted" style="margin-top:8px">Referral: 2,500 TOKEN per eligible referral.</p>
-<p class="muted" style="margin-top:8px">Group Join: 1,000 TOKEN after membership verification.</p>
-</div>
+<section class="page" id="profile">
+
+ <div class="heading">
+  <h3>My Profile</h3>
+  <span>ACCOUNT</span>
+ </div>
+
+ <div class="card">
+  <div style="display:flex;align-items:center;gap:13px">
+   <div class="logo">U</div>
+
+   <div>
+    <strong id="username">Telegram User</strong>
+    <div class="desc">Telegram ID: <span id="userId">Loading</span></div>
+   </div>
+  </div>
+
+  <div class="history">
+   <span>Account Status</span>
+   <strong class="pill">Active</strong>
+  </div>
+
+  <div class="history">
+   <span>UKS Balance</span>
+   <strong><span id="profileUKS">0</span> UKS</strong>
+  </div>
+
+  <div class="history">
+   <span>USDT Balance</span>
+   <strong><span id="profileUSDT">0</span> USDT</strong>
+  </div>
+
+  <div class="history">
+   <span>Referral Reward</span>
+   <strong>5 UKS</strong>
+  </div>
+
+  <div class="history">
+   <span>Exchange Rate</span>
+   <strong>5 UKS = 1 USDT</strong>
+  </div>
+
+  <div class="history">
+   <span>Network</span>
+   <strong>TON / TRC20</strong>
+  </div>
+ </div>
+
+ <div class="card">
+  <div class="card-title">Official Community</div>
+  <div class="desc">Stay connected with UKS.</div>
+
+  <button class="btn full secondary" onclick="joinGroup()">
+   OFFICIAL TELEGRAM GROUP ↗
+  </button>
+ </div>
+
+ <div class="card">
+  <div class="card-title">Terms & Conditions</div>
+
+  <div class="desc">
+   UKS rewards are subject to eligibility verification.
+   Each valid referral earns 5 UKS.
+   Exchange rate is 5 UKS for 1 USDT under the program rate.
+   Withdrawals are subject to account review, network availability
+   and applicable fees. USDT payouts are not automatic until
+   processed by the operator.
+  </div>
+ </div>
+
 </section>
 
 </div>
 
-<nav>
-<button class="active" onclick="showPage('home',this)">🏠<br>HOME</button>
-<button onclick="showPage('earn',this)">🎁<br>EARN</button>
-<button onclick="showPage('wallet',this)">💰<br>WALLET</button>
-<button onclick="showPage('profile',this)">👤<br>PROFILE</button>
+<!-- BOTTOM NAVIGATION -->
+<nav class="nav">
+ <div class="nav-inner">
+
+  <button class="active" onclick="showPage('home',this)">
+   <b>⌂</b>Home
+  </button>
+
+  <button onclick="showPage('earn',this)">
+   <b>✧</b>Earn
+  </button>
+
+  <button onclick="showPage('trading',this)">
+   <b>📈</b>Trade
+  </button>
+
+  <button onclick="showPage('exchange',this)">
+   <b>⇄</b>Exchange
+  </button>
+
+  <button onclick="showPage('withdraw',this)">
+   <b>↗</b>Withdraw
+  </button>
+
+  <button onclick="showPage('profile',this)">
+   <b>◉</b>Profile
+  </button>
+
+ </div>
 </nav>
 
+<div class="toast" id="toast"></div>
+
 <script>
+
 // FIREBASE CONFIGURATION
-const firebaseConfig = {
-  apiKey: "AIzaSyBMYwd5rly1ImPjo-4-UHnJ9DqdaKNdWDA",
-  authDomain: "monad-25b47.firebaseapp.com",
-  databaseURL: "https://monad-25b47-default-rtdb.firebaseio.com",
-  projectId: "monad-25b47",
-  storageBucket: "monad-25b47.firebasestorage.app",
-  messagingSenderId: "602995046225",
-  appId: "1:602995046225:web:4a03bd1641e7c65c150570",
-  measurementId: "G-6CZ2QY7S5D"
+
+const firebaseConfig={
+ apiKey:"AIzaSyBMYwd5rly1ImPjo-4-UHnJ9d9QY7",
+ authDomain:"monad-25b47.firebaseapp.com",
+ databaseURL:"https://monad-25b47-default-rtdb.firebaseio.com",
+ projectId:"monad-25b47",
+ storageBucket:"monad-25b47.firebasestorage.app",
+ messagingSenderId:"602995046225",
+ appId:"1:602995046225:web:4a03bd1641e7c65c150570",
+ measurementId:"G-6CZ2QY7S5D"
 };
 
 firebase.initializeApp(firebaseConfig);
-const db = firebase.database();
 
-const tg = window.Telegram?.WebApp;
+const db=firebase.database();
+
+const tg=window.Telegram?.WebApp;
+
 tg?.ready();
 tg?.expand();
 
-// Telegram user
-const tgUser = tg?.initDataUnsafe?.user || {};
-const userId = tgUser.id ? String(tgUser.id) : null;
+const user=tg?.initDataUnsafe?.user;
+const uid=user?.id?String(user.id):null;
 
-let userData = null;
-let timerInterval = null;
+const BOT_URL="https://t.me/uksminerBot/app";
+const GROUP_URL="https://t.me/uksminer";
 
-const DURATION = 3 * 60 * 60 * 1000;
-const REWARD = 200;
+// Replace with your deployed Firebase HTTPS Functions URL.
 
-function toast(message){
+const API_BASE="https://YOUR-REGION-YOUR-PROJECT.cloudfunctions.net";
+
+// Program conversion rate
+
+const UKS_PER_USDT=5;
+
+let referralCode=null;
+let referralLink=BOT_URL;
+
+let dashboard={
+ balance:0,
+ usdtBalance:0,
+ validReferrals:0
+};
+
+
+// NAVIGATION
+
+function showPage(id,btn){
+
+ document.querySelectorAll(".page")
+ .forEach(p=>p.classList.remove("active"));
+
+ document.getElementById(id).classList.add("active");
+
+ document.querySelectorAll(".nav button")
+ .forEach(b=>b.classList.remove("active"));
+
+ if(btn){
+  btn.classList.add("active");
+ }else{
+
+  const index={
+   home:0,
+   earn:1,
+   trading:2,
+   exchange:3,
+   withdraw:4,
+   profile:5
+  }[id];
+
+  document.querySelectorAll(".nav button")[index]?.classList.add("active");
+ }
+
+ if(id==="trading")drawChart();
+ if(id==="exchange")updateExchangePreview();
+
+}
+
+
+// TOAST
+
+function notify(message){
+
  const el=document.getElementById("toast");
+
  el.textContent=message;
  el.style.display="block";
- setTimeout(()=>el.style.display="none",2800);
+
+ clearTimeout(window.toastTimer);
+
+ window.toastTimer=setTimeout(()=>{
+  el.style.display="none";
+ },3200);
+
 }
 
-function showPage(page,btn){
- document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
- document.getElementById(page).classList.add("active");
- document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
- btn.classList.add("active");
+
+// SAFE TEXT
+
+function safe(value){
+
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
+ }[c]));
+
 }
 
-function userRef(){
- return db.ref("users/"+userId);
+
+// API REQUESTS
+
+async function api(action,data={}){
+
+ if(!uid||!tg?.initData){
+  throw Error("Please open UKS inside Telegram.");
+ }
+
+ if(API_BASE.includes("YOUR-REGION")){
+  throw Error("Backend not configured. Contact administrator.");
+ }
+
+ const response=await fetch(API_BASE+"/"+action,{
+  method:"POST",
+
+  headers:{
+   "Content-Type":"application/json",
+   "Authorization":"tma "+tg.initData
+  },
+
+  body:JSON.stringify(data)
+ });
+
+ let result;
+
+ try{
+  result=await response.json();
+ }catch(e){
+  throw Error("Invalid server response.");
+ }
+
+ if(!response.ok||result.error){
+  throw Error(result.error||"Request failed.");
+ }
+
+ return result;
+
 }
 
-// Load user data
-async function loadUser(){
- if(!userId){
-  toast("Open this app from Telegram to start mining.");
-  document.getElementById("miningStatus").textContent="Telegram login required";
-  document.getElementById("startBtn").disabled=true;
+
+// INITIALIZE ACCOUNT
+
+async function initialize(){
+
+ if(!uid){
+
+  document.getElementById("username").textContent="Telegram Required";
+  document.getElementById("userId").textContent="Not connected";
+  document.getElementById("refLink").value="Open inside Telegram";
+
+  notify("Open UKS from Telegram to continue.");
+
   return;
  }
 
- document.getElementById("telegramId").textContent=userId;
- document.getElementById("profileId").textContent=userId;
-
- const name=[tgUser.first_name,tgUser.last_name].filter(Boolean).join(" ") || "Telegram User";
- document.getElementById("username").textContent=tgUser.username ? "@"+tgUser.username : name;
- document.getElementById("profileName").textContent=name;
-
- document.getElementById("refLink").value=
-  "https://t.me/monadminersBot/app?startapp=ref_"+userId;
+ document.getElementById("username").textContent=user.first_name||"Telegram User";
+ document.getElementById("userId").textContent=uid;
 
  try{
-  const snap=await userRef().once("value");
-  if(!snap.exists()){
-   // This creates an initial profile only. It does not grant rewards.
-   await userRef().set({
-    telegramId:userId,
-    name:name,
-    username:tgUser.username || "",
-    balance:0,
-    miningStart:null,
-    miningEnd:null,
-    groupBonusClaimed:false,
-    createdAt:firebase.database.ServerValue.TIMESTAMP
-   });
-  }
-  const updated=await userRef().once("value");
-  userData=updated.val();
-  renderData();
- }catch(e){
-  console.error(e);
-  toast("Firebase error: "+e.message);
-  document.getElementById("miningStatus").textContent="Database connection failed";
- }
-}
 
-function renderData(){
- if(!userData)return;
- const bal=Number(userData.balance||0);
- document.getElementById("balance").textContent=bal.toLocaleString();
- document.getElementById("walletBalance").textContent=bal.toLocaleString();
- updateTimer();
-}
+  const incomingCode=tg.initDataUnsafe?.start_param||"";
 
-async function refreshData(){
- if(!userId)return;
- const snap=await userRef().once("value");
- userData=snap.val();
- renderData();
-}
-
-// Start mining
-async function startMining(){
- if(!userId || !userData)return toast("Telegram account not loaded.");
- if(userData.miningStart && userData.miningEnd){
-  if(Date.now()<Number(userData.miningEnd)){
-   return toast("Mining is already running!");
-  }
-  return toast("Your mining is complete. Claim your reward first.");
- }
-
- const now=Date.now();
- try{
-  await userRef().update({
-   miningStart:now,
-   miningEnd:now+DURATION
-  });
-  await refreshData();
-  toast("Mining started successfully!");
- }catch(e){
-  toast("Could not start mining: "+e.message);
- }
-}
-
-// Claim mining reward
-async function claimMining(){
- if(!userId || !userData)return;
- const start=Number(userData.miningStart||0);
- const end=Number(userData.miningEnd||0);
-
- if(!start || !end || Date.now()<end){
-  return toast("Mining is not complete yet.");
- }
-
- // IMPORTANT:
- // This browser-side example is not secure for real token rewards.
- // Use a trusted backend/Cloud Function with Telegram authentication
- // and an atomic transaction before production.
- try{
-  const result=await userRef().transaction(data=>{
-   if(!data)return;
-   const s=Number(data.miningStart||0);
-   const e=Number(data.miningEnd||0);
-   if(!s || !e || Date.now()<e || data.miningClaimedFor===s)return;
-   data.balance=Number(data.balance||0)+REWARD;
-   data.miningClaimedFor=s;
-   data.miningStart=null;
-   data.miningEnd=null;
-   return data;
+  const result=await api("initializeUser",{
+   referralCode:incomingCode
   });
 
-  if(!result.committed){
-   return toast("Reward already claimed or mining not complete.");
+  if(!result.referralCode){
+   throw Error("Referral code unavailable.");
   }
-  await refreshData();
-  toast("200 TOKEN added!");
- }catch(e){
-  toast("Claim failed: "+e.message);
+
+  setReferralLink(result.referralCode);
+
+  await refreshDashboard();
+
+ }catch(error){
+
+  notify(error.message);
+
  }
+
 }
 
-// Mining timer
-function updateTimer(){
- if(!userData)return;
- const start=Number(userData.miningStart||0);
- const end=Number(userData.miningEnd||0);
- const startBtn=document.getElementById("startBtn");
- const claimBtn=document.getElementById("claimBtn");
 
- if(!start || !end){
-  document.getElementById("timer").textContent="03:00:00";
-  document.getElementById("miningStatus").textContent="Ready to start mining";
-  document.getElementById("progressBar").style.width="0%";
-  startBtn.disabled=false;
-  claimBtn.disabled=true;
+// REFERRAL LINK
+
+function setReferralLink(code){
+
+ referralCode=code;
+
+ referralLink=BOT_URL+"?startapp="+encodeURIComponent(code);
+
+ document.getElementById("refLink").value=referralLink;
+
+}
+
+
+function copyLink(){
+
+ if(!referralCode){
+  notify("Referral link is not ready.");
   return;
  }
 
- const remaining=Math.max(0,end-Date.now());
- const elapsed=Math.min(DURATION,Math.max(0,Date.now()-start));
- const percent=(elapsed/DURATION)*100;
- document.getElementById("progressBar").style.width=percent+"%";
+ navigator.clipboard.writeText(referralLink)
+ .then(()=>notify("Referral link copied!"))
+ .catch(()=>notify("Could not copy referral link."));
 
- const h=Math.floor(remaining/3600000);
- const m=Math.floor((remaining%3600000)/60000);
- const s=Math.floor((remaining%60000)/1000);
+}
 
- document.getElementById("timer").textContent=
-  [h,m,s].map(v=>String(v).padStart(2,"0")).join(":");
 
- if(remaining>0){
-  document.getElementById("miningStatus").textContent="Mining in progress...";
-  startBtn.disabled=true;
-  claimBtn.disabled=true;
+function shareLink(){
+
+ if(!referralCode){
+  notify("Referral link is not ready.");
+  return;
+ }
+
+ const url="https://t.me/share/url?url="+encodeURIComponent(referralLink);
+
+ if(tg?.openTelegramLink){
+  tg.openTelegramLink(url);
  }else{
-  document.getElementById("miningStatus").textContent="Mining completed! Claim your reward.";
-  startBtn.disabled=true;
-  claimBtn.disabled=false;
+  window.open(url,"_blank");
  }
+
 }
 
-// Referral copy
-async function copyReferral(){
- const link=document.getElementById("refLink").value;
- try{
-  await navigator.clipboard.writeText(link);
-  toast("Referral link copied!");
- }catch(e){
-  document.getElementById("refLink").select();
-  document.execCommand("copy");
-  toast("Referral link copied!");
- }
-}
 
-function openGroup(){
- window.open("https://t.me/monadminers","_blank");
-}
+function joinGroup(){
 
-async function claimGroupBonus(){
- toast("Group membership must be verified by the secure backend before claiming.");
- // Connect this button to a protected server endpoint.
-}
-
-// Withdraw
-function withdraw(method){
- const openDate=new Date("2026-12-31T00:00:00+06:00");
- if(Date.now()<openDate.getTime()){
-  toast(method+" withdrawal will open on 31 December 2026.");
+ if(tg?.openTelegramLink){
+  tg.openTelegramLink(GROUP_URL);
  }else{
-  toast("Withdrawal system is not connected yet.");
+  window.open(GROUP_URL,"_blank");
  }
+
 }
 
-// Live MON price
-async function getPrice(){
+
+// DASHBOARD
+
+async function refreshDashboard(){
+
+ const d=await api("getDashboard");
+
+ dashboard=d;
+
+ const balance=Number(d.balance||0);
+ const usdt=Number(d.usdtBalance||0);
+
+ document.getElementById("balance").textContent=balance.toFixed(2);
+
+ document.getElementById("uksUsd").textContent=
+ (balance/UKS_PER_USDT).toFixed(2);
+
+ document.getElementById("walletUKS").textContent=balance.toFixed(2);
+
+ document.getElementById("walletUSDT").textContent=usdt.toFixed(6);
+
+ document.getElementById("exchangeAvailable").textContent=balance.toFixed(6);
+
+ document.getElementById("exchangeUSDT").textContent=usdt.toFixed(6);
+
+ document.getElementById("withdrawBalance").textContent=usdt.toFixed(6);
+
+ document.getElementById("profileUKS").textContent=balance.toFixed(2);
+
+ document.getElementById("profileUSDT").textContent=usdt.toFixed(6);
+
+ if(d.referralCode){
+  setReferralLink(d.referralCode);
+ }
+
+ renderHistory(d.withdrawalHistory||[]);
+
+ updateExchangePreview();
+
+}
+
+
+// EXCHANGE PREVIEW
+
+document.getElementById("exchangeAmount")
+.addEventListener("input",updateExchangePreview);
+
+
+function updateExchangePreview(){
+
+ const amount=Number(
+  document.getElementById("exchangeAmount").value||0
+ );
+
+ const result=
+ Number.isFinite(amount)&&amount>0
+ ?amount/UKS_PER_USDT
+ :0;
+
+ document.getElementById("exchangeOutput").value=result.toFixed(6);
+
+}
+
+
+function setMaxExchange(){
+
+ document.getElementById("exchangeAmount").value=
+ Number(dashboard.balance||0).toFixed(6);
+
+ updateExchangePreview();
+
+}
+
+
+// SECURE EXCHANGE REQUEST
+
+async function exchangeUKS(){
+
+ const amount=Number(document.getElementById("exchangeAmount").value);
+
+ const available=Number(dashboard.balance||0);
+
+ const btn=document.getElementById("exchangeButton");
+
+ if(!Number.isFinite(amount)||amount<=0){
+  notify("Enter an amount greater than zero.");
+  return;
+ }
+
+ if(amount>available){
+  notify("Insufficient UKS balance.");
+  return;
+ }
+
+ btn.disabled=true;
+ btn.textContent="PROCESSING...";
+
  try{
-  const response=await fetch(
-   "https://api.coingecko.com/api/v3/simple/price?ids=monad&vs_currencies=usd"
-  );
-  const data=await response.json();
-  document.getElementById("monPrice").textContent=
-   data.monad?.usd!==undefined ? "$"+data.monad.usd : "Unavailable";
- }catch(e){
-  document.getElementById("monPrice").textContent="Unavailable";
+
+  const result=await api("exchangeToUSDT",{
+   amount
+  });
+
+  notify(result.message||"Exchange completed.");
+
+  document.getElementById("exchangeAmount").value="";
+
+  await refreshDashboard();
+
+ }catch(error){
+
+  notify(error.message);
+
+ }finally{
+
+  btn.disabled=false;
+  btn.textContent="EXCHANGE UKS TO USDT";
+
  }
+
 }
 
-getPrice();
-setInterval(getPrice,60000);
-setInterval(updateTimer,1000);
 
-// Start app
-loadUser();
+// MAX WITHDRAW
+
+function setMaxWithdraw(){
+
+ document.getElementById("withdrawAmount").value=
+ Number(dashboard.usdtBalance||0).toFixed(6);
+
+}
+
+
+// WITHDRAW USDT
+
+async function withdrawUSDT(){
+
+ const wallet=document.getElementById("wallet").value.trim();
+
+ const amount=Number(
+  document.getElementById("withdrawAmount").value
+ );
+
+ const network=document.getElementById("network").value;
+
+ const available=Number(dashboard.usdtBalance||0);
+
+ const btn=document.getElementById("withdrawButton");
+
+
+ // No frontend referral-count restriction.
+
+ if(!wallet){
+  notify("Enter your USDT wallet address.");
+  return;
+ }
+
+ if(!Number.isFinite(amount)||amount<=0){
+  notify("Enter a valid withdrawal amount.");
+  return;
+ }
+
+ if(amount>available){
+  notify("Insufficient USDT balance.");
+  return;
+ }
+
+ btn.disabled=true;
+ btn.textContent="SUBMITTING...";
+
+ try{
+
+  const result=await api("createUSDTWithdrawal",{
+   wallet,
+   amount,
+   network
+  });
+
+  notify(result.message||"Withdrawal request submitted.");
+
+  document.getElementById("withdrawAmount").value="";
+
+  await refreshDashboard();
+
+ }catch(error){
+
+  notify(error.message);
+
+ }finally{
+
+  btn.disabled=false;
+  btn.textContent="SUBMIT WITHDRAWAL";
+
+ }
+
+}
+
+
+// WITHDRAWAL HISTORY
+
+function renderHistory(items){
+
+ const el=document.getElementById("history");
+
+ if(!items.length){
+
+  el.innerHTML='<div class="desc">No withdrawal requests yet.</div>';
+
+  return;
+ }
+
+ el.innerHTML=items.map(item=>`
+
+  <div class="history">
+
+   <span>
+    ${Number(item.amount||0).toFixed(6)} USDT
+
+    <small>
+     ${safe(item.network||"")} · ${safe(item.date||"")}
+    </small>
+   </span>
+
+   <strong>${safe(item.status||"Pending")}</strong>
+
+  </div>
+
+ `).join("");
+
+}
+
+
+// GROUP TASK
+
+async function verifyGroup(){
+
+ const btn=document.getElementById("verifyButton");
+
+ btn.disabled=true;
+
+ try{
+
+  const result=await api("verifyGroupTask");
+
+  notify(result.message||"Membership verification complete.");
+
+  await refreshDashboard();
+
+ }catch(error){
+
+  notify(error.message);
+
+ }finally{
+
+  btn.disabled=false;
+
+ }
+
+}
+
+
+// DEMO CHART
+
+function drawChart(){
+
+ const canvas=document.getElementById("priceChart");
+
+ if(!canvas)return;
+
+ const ctx=canvas.getContext("2d");
+
+ const width=canvas.clientWidth||320;
+ const height=150;
+
+ const ratio=window.devicePixelRatio||1;
+
+ canvas.width=width*ratio;
+ canvas.height=height*ratio;
+
+ ctx.setTransform(ratio,0,0,ratio,0,0);
+
+ const values=[
+  35,42,38,50,46,58,49,63,57,70,
+  65,78,69,84,75,92,86,100,93,110
+ ];
+
+ const max=Math.max(...values);
+ const min=Math.min(...values);
+
+ ctx.clearRect(0,0,width,height);
+
+ ctx.strokeStyle="#263b61";
+ ctx.lineWidth=1;
+
+ for(let i=1;i<4;i++){
+
+  const y=height*i/4;
+
+  ctx.beginPath();
+  ctx.moveTo(0,y);
+  ctx.lineTo(width,y);
+  ctx.stroke();
+
+ }
+
+ const pts=values.map((v,i)=>({
+
+  x:i*width/(values.length-1),
+
+  y:height-12-(v-min)/(max-min)*(height-24)
+
+ }));
+
+ const gradient=ctx.createLinearGradient(0,0,0,height);
+
+ gradient.addColorStop(0,"#547cff55");
+ gradient.addColorStop(1,"#547cff00");
+
+ ctx.beginPath();
+
+ pts.forEach((p,i)=>{
+
+  if(i===0)ctx.moveTo(p.x,p.y);
+  else ctx.lineTo(p.x,p.y);
+
+ });
+
+ ctx.lineTo(width,height);
+ ctx.lineTo(0,height);
+ ctx.closePath();
+
+ ctx.fillStyle=gradient;
+ ctx.fill();
+
+ ctx.beginPath();
+
+ pts.forEach((p,i)=>{
+
+  if(i===0)ctx.moveTo(p.x,p.y);
+  else ctx.lineTo(p.x,p.y);
+
+ });
+
+ ctx.strokeStyle="#668bff";
+ ctx.lineWidth=2.5;
+ ctx.stroke();
+
+}
+
+
+window.addEventListener("resize",drawChart);
+
+
+// START APP
+
+initialize();
+
 </script>
 </body>
 </html>
