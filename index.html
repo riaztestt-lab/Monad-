@@ -357,7 +357,7 @@ header{
 
    <div class="task-info">
     <strong>Join Official Telegram Group</strong>
-    <small id="groupTaskStatus">Join the UKS community</small>
+    <small id="groupTaskStatus">Join the UKS community </small>
    </div>
 
    <div class="reward">+2 UKS</div>
@@ -370,7 +370,7 @@ header{
   </button>
 
   <div class="note">
-   Your membership must be verified before the reward is credited.
+   One-time lifetime reward. Once claimed, it cannot be claimed again.
   </div>
  </div>
 
@@ -802,13 +802,28 @@ function safe(value) {
 }
 
 
+// EXTRACT START PARAM (SUPPORTS ?startapp=... OR t.me/.../app?startapp=...)
+function getIncomingReferralCode() {
+  const rawParam = (tg?.initDataUnsafe?.start_param || "").trim();
+  if (rawParam) return rawParam;
+
+  try {
+    const urlParams = new URLSearchParams(window.location.search);
+    const qParam = (urlParams.get("startapp") || urlParams.get("start") || "").trim();
+    if (qParam) return qParam;
+  } catch (e) {}
+
+  return "";
+}
+
+
 // INITIALIZATION + REALTIME LISTENER
 async function initialize() {
   document.getElementById("username").textContent = displayName;
   document.getElementById("userId").textContent = tgUser?.id ? uid : uid + " (Browser)";
 
   userRef = db.ref("users/" + uid);
-  const incomingCode = (tg?.initDataUnsafe?.start_param || "").trim();
+  const incomingCode = getIncomingReferralCode();
 
   try {
     const initialSnap = await userRef.once("value");
@@ -824,18 +839,25 @@ async function initialize() {
           referredBy: incomingCode && incomingCode !== ("UKS_" + uid) ? incomingCode : null,
           balance: WELCOME_REWARD_UKS,
           welcomeBonusClaimed: true,
+          referralCredited: false,
           usdtBalance: 0,
           validReferrals: 0,
           groupVerified: false,
+          groupRewardClaimed: false,
           createdAt: Date.now(),
           updatedAt: Date.now()
         };
       }
+
+      const nextReferredBy = current.referredBy ||
+        (incomingCode && incomingCode !== ("UKS_" + uid) ? incomingCode : null);
+
       return {
         ...current,
         name: displayName,
         username: tgUser?.username || current.username || "",
         referralCode: current.referralCode || ("UKS_" + uid),
+        referredBy: nextReferredBy,
         updatedAt: Date.now()
       };
     });
@@ -857,12 +879,16 @@ async function initialize() {
     }
 
     // Credit inviter once if referredBy exists and not yet credited
-    if (userData.referredBy && !userData.referralCredited) {
-      await processReferralReward(userData.referredBy, uid, displayName);
-      await userRef.update({ referralCredited: true });
+    const latestUserSnap = await userRef.once("value");
+    const latestUser = latestUserSnap.val() || {};
+    if (latestUser.referredBy && !latestUser.referralCredited) {
+      const credited = await processReferralReward(latestUser.referredBy, uid, displayName);
+      if (credited) {
+        await userRef.update({ referralCredited: true, updatedAt: Date.now() });
+      }
     }
 
-    setReferralLink(userData.referralCode || ("UKS_" + uid));
+    setReferralLink(latestUser.referralCode || ("UKS_" + uid));
 
     if (!existedBefore) {
       notify(`Welcome! You received +${WELCOME_REWARD_UKS} UKS.`);
@@ -894,35 +920,82 @@ async function initialize() {
 }
 
 
-// PROCESS REFERRAL
-async function processReferralReward(inviterCode, newUid, newName) {
-  const usersSnap = await db.ref("users").orderByChild("referralCode").equalTo(inviterCode).once("value");
-  if (!usersSnap.exists()) return;
+// FIND INVITER UID BY CODE OR FALLBACK UKS_<UID>
+async function findInviterUid(inviterCode) {
+  const cleanCode = String(inviterCode || "").trim();
+  if (!cleanCode) return null;
 
-  usersSnap.forEach(child => {
-    const inviterUid = child.key;
-    if (!inviterUid || inviterUid === newUid) return;
+  try {
+    const snap = await db.ref("users")
+      .orderByChild("referralCode")
+      .equalTo(cleanCode)
+      .once("value");
 
-    const inviterRef = db.ref("users/" + inviterUid);
-    inviterRef.child("referralsGiven/" + newUid).transaction(existing => {
-      if (existing) return existing;
-      inviterRef.transaction(curr => {
-        if (!curr) return curr;
-        return {
-          ...curr,
-          balance: Number(curr.balance || 0) + REFERRAL_REWARD_UKS,
-          validReferrals: Number(curr.validReferrals || 0) + 1,
-          updatedAt: Date.now()
-        };
+    if (snap.exists()) {
+      let matchedUid = null;
+      snap.forEach(child => {
+        if (!matchedUid && child.key) matchedUid = child.key;
       });
-      return {
-        fromUid: newUid,
-        fromName: newName || ("User " + newUid),
-        reward: REFERRAL_REWARD_UKS,
-        creditedAt: Date.now()
-      };
-    });
+      if (matchedUid) return matchedUid;
+    }
+  } catch (err) {
+    console.warn("Indexed referral lookup fallback:", err);
+  }
+
+  if (cleanCode.startsWith("UKS_")) {
+    const candidateUid = cleanCode.slice(4).trim();
+    if (candidateUid) {
+      const directSnap = await db.ref("users/" + candidateUid).once("value");
+      if (directSnap.exists()) return candidateUid;
+    }
+  }
+
+  return null;
+}
+
+
+// PROCESS REFERRAL (NO NESTED TRANSACTION)
+async function processReferralReward(inviterCode, newUid, newName) {
+  const inviterUid = await findInviterUid(inviterCode);
+  if (!inviterUid || inviterUid === newUid) return false;
+
+  const inviterRef = db.ref("users/" + inviterUid);
+  const refRecordRef = inviterRef.child("referralsGiven/" + newUid);
+
+  const existingSnap = await refRecordRef.once("value");
+  if (existingSnap.exists()) {
+    return true;
+  }
+
+  let rewardApplied = false;
+  const txResult = await inviterRef.transaction(curr => {
+    if (!curr) return curr;
+    if (curr.referralsGiven && curr.referralsGiven[newUid]) {
+      rewardApplied = true;
+      return curr;
+    }
+    return {
+      ...curr,
+      balance: Number((Number(curr.balance || 0) + REFERRAL_REWARD_UKS).toFixed(6)),
+      validReferrals: Number(curr.validReferrals || 0) + 1,
+      updatedAt: Date.now()
+    };
   });
+
+  if (!txResult.committed || !txResult.snapshot.exists()) {
+    return false;
+  }
+
+  if (!rewardApplied) {
+    await refRecordRef.set({
+      fromUid: newUid,
+      fromName: newName || ("User " + newUid),
+      reward: REFERRAL_REWARD_UKS,
+      creditedAt: Date.now()
+    });
+  }
+
+  return true;
 }
 
 
@@ -931,7 +1004,7 @@ function applyDashboardData(d) {
   const balance = Number(d.balance || 0);
   const usdt = Number(d.usdtBalance || 0);
   const refs = Number(d.validReferrals || 0);
-  const groupVerified = Boolean(d.groupVerified);
+  const groupClaimed = Boolean(d.groupRewardClaimed || d.groupVerified);
 
   const rawRefMap = d.referralsGiven || {};
   const referralsList = Object.keys(rawRefMap).map(key => ({
@@ -944,7 +1017,7 @@ function applyDashboardData(d) {
     balance,
     usdtBalance: usdt,
     validReferrals: refs,
-    groupVerified,
+    groupVerified: groupClaimed,
     referralCode: d.referralCode || referralCode,
     referralsList
   };
@@ -967,14 +1040,14 @@ function applyDashboardData(d) {
 
   const verifyBtn = document.getElementById("verifyButton");
   const groupStatus = document.getElementById("groupTaskStatus");
-  if (groupVerified) {
-    verifyBtn.textContent = "VERIFIED (+2 UKS CLAIMED)";
+  if (groupClaimed) {
+    verifyBtn.textContent = "CLAIMED ONCE (+2 UKS)";
     verifyBtn.disabled = true;
-    groupStatus.textContent = "Membership verified and reward credited";
+    groupStatus.textContent = "Lifetime reward claimed (1/1)";
   } else {
     verifyBtn.textContent = "VERIFY MEMBERSHIP";
     verifyBtn.disabled = false;
-    groupStatus.textContent = "Join the UKS community";
+    groupStatus.textContent = "Join the UKS community (One-time lifetime reward)";
   }
 
   updateExchangePreview();
@@ -1229,36 +1302,66 @@ function renderHistory(items) {
 }
 
 
-// GROUP TASK CLAIM
+// GROUP TASK CLAIM (ONCE IN LIFETIME)
 async function verifyGroup() {
   const btn = document.getElementById("verifyButton");
+
+  if (dashboard.groupVerified) {
+    btn.disabled = true;
+    notify("Group reward can only be claimed once in a lifetime.");
+    return;
+  }
+
   btn.disabled = true;
+  btn.textContent = "VERIFYING...";
 
   try {
     let alreadyClaimed = false;
+    let committedOk = false;
 
-    await userRef.transaction(current => {
+    const res = await userRef.transaction(current => {
       if (!current) return current;
-      if (current.groupVerified) {
+      if (current.groupRewardClaimed || current.groupVerified) {
         alreadyClaimed = true;
-        return current;
+        return {
+          ...current,
+          groupVerified: true,
+          groupRewardClaimed: true
+        };
       }
       return {
         ...current,
         groupVerified: true,
-        balance: Number(current.balance || 0) + GROUP_REWARD_UKS,
+        groupRewardClaimed: true,
+        groupClaimedAt: Date.now(),
+        balance: Number((Number(current.balance || 0) + GROUP_REWARD_UKS).toFixed(6)),
         updatedAt: Date.now()
       };
     });
 
+    committedOk = Boolean(res.committed);
+
+    if (!committedOk) {
+      btn.disabled = false;
+      btn.textContent = "VERIFY MEMBERSHIP";
+      notify("Could not verify right now. Please try again.");
+      return;
+    }
+
     if (alreadyClaimed) {
-      notify("Group reward already claimed!");
+      btn.disabled = true;
+      btn.textContent = "CLAIMED ONCE (+2 UKS)";
+      notify("Group reward already claimed once!");
     } else {
-      notify("Membership verified! +2 UKS added.");
+      btn.disabled = true;
+      btn.textContent = "CLAIMED ONCE (+2 UKS)";
+      notify("Membership verified! +2 UKS added (one-time lifetime reward).");
     }
   } catch (error) {
+    console.error(error);
     notify("Verification failed. Please try again.");
     btn.disabled = false;
+    btn.textContent = "VERIFY MEMBERSHIP";
   }
 }
 
@@ -1333,4 +1436,4 @@ window.addEventListener("resize", drawChart);
 initialize();
 </script>
 </body>
-</html>
+ </html>
